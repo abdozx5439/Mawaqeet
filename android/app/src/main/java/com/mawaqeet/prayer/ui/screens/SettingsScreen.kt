@@ -115,7 +115,7 @@ fun SettingsScreen(
 
         // Location Card
         item {
-            SectionCard("الموقع والمدينة") {
+            SectionCard("الموقع والمدينة أو الحي") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -128,7 +128,13 @@ fun SettingsScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "${settings.countryName} • ${String.format(java.util.Locale.ENGLISH, "%.3f, %.3f", settings.latitude, settings.longitude)}",
+                            text = buildString {
+                                if (settings.countryName.isNotBlank()) {
+                                    append(settings.countryName)
+                                    append(" • ")
+                                }
+                                append(String.format(java.util.Locale.ENGLISH, "%.4f, %.4f", settings.latitude, settings.longitude))
+                            },
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -140,12 +146,23 @@ fun SettingsScreen(
                 ) {
                     Button(
                         onClick = onRequestGpsLocation,
+                        enabled = !state.isLocatingGps,
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Icon(Icons.Rounded.MyLocation, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("تحديد تلقائي GPS", fontSize = 12.sp)
+                        if (state.isLocatingGps) {
+                            androidx.compose.material3.CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("جاري التحديد...", fontSize = 12.sp)
+                        } else {
+                            Icon(Icons.Rounded.MyLocation, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("تحديد الحي بـ GPS", fontSize = 12.sp)
+                        }
                     }
                     OutlinedButton(
                         onClick = { showCityDialog = true },
@@ -154,7 +171,7 @@ fun SettingsScreen(
                     ) {
                         Icon(Icons.Rounded.LocationSearching, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("اختيار مدينة", fontSize = 12.sp)
+                        Text("مدينة أو حي", fontSize = 12.sp)
                     }
                 }
             }
@@ -522,18 +539,20 @@ private fun CityPickerDialog(
     val filtered = remember(query) {
         val q = query.trim()
         if (q.isEmpty()) CitiesData.cities
-        else CitiesData.cities.filter { it.nameAr.contains(q) || it.countryAr.contains(q) }
+        else CitiesData.cities.filter {
+            it.nameAr.contains(q) || it.areaAr.contains(q) || it.countryAr.contains(q)
+        }
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("اختر مدينتك", fontWeight = FontWeight.Bold) },
+        title = { Text("اختر مدينتك أو حيك", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("ابحث عن محافظة أو مدينة...") },
+                    placeholder = { Text("ابحث عن حي أو مدينة أو محافظة...") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
@@ -544,6 +563,10 @@ private fun CityPickerDialog(
                         .heightIn(max = 320.dp)
                 ) {
                     items(filtered) { city ->
+                        val meta = listOfNotNull(
+                            city.areaAr.takeIf { it.isNotBlank() && it != city.nameAr },
+                            city.countryAr.takeIf { it.isNotBlank() }
+                        ).joinToString(" • ")
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -554,7 +577,7 @@ private fun CityPickerDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(city.nameAr, fontWeight = FontWeight.SemiBold)
-                            Text(city.countryAr, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(meta, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

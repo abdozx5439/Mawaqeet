@@ -163,4 +163,60 @@ class PrayerEngineTest {
             assertEquals("Offset $offset day", 30, back.get(Calendar.DAY_OF_MONTH))
         }
     }
+
+    @Test
+    fun locationResolverPrefersNeighborhoodOverGovernorate() {
+        val resolved = com.mawaqeet.prayer.core.LocationLabelResolver.resolve(
+            candidates = listOf(
+                com.mawaqeet.prayer.core.RawGeocodedAddress(
+                    subLocality = null,
+                    locality = "القاهرة",
+                    subAdminArea = "محافظة القاهرة",
+                    adminArea = "محافظة القاهرة",
+                    countryName = "مصر"
+                ),
+                com.mawaqeet.prayer.core.RawGeocodedAddress(
+                    subLocality = "مدينة نصر",
+                    locality = "القاهرة",
+                    subAdminArea = "قسم أول مدينة نصر",
+                    adminArea = "محافظة القاهرة",
+                    countryName = "مصر"
+                )
+            ),
+            latitude = 30.0561,
+            longitude = 31.3301
+        )
+        assertEquals("مدينة نصر", resolved.displayName)
+        assertEquals("القاهرة، مصر", resolved.regionSubtitle)
+    }
+
+    @Test
+    fun locationResolverFiltersPlusCodesAndFallsBackToNearestDistrict() {
+        val resolved = com.mawaqeet.prayer.core.LocationLabelResolver.resolve(
+            candidates = listOf(
+                com.mawaqeet.prayer.core.RawGeocodedAddress(
+                    subLocality = "26VW+2H",
+                    locality = "القاهرة",
+                    subAdminArea = "محافظة القاهرة",
+                    adminArea = "محافظة القاهرة",
+                    countryName = "مصر"
+                )
+            ),
+            latitude = 29.9610,
+            longitude = 31.2580
+        )
+        assertEquals("المعادي", resolved.displayName)
+        assertEquals("القاهرة، مصر", resolved.regionSubtitle)
+    }
+
+    @Test
+    fun locationResolverOfflineFallbackUsesNearestCityOrDistrict() {
+        val resolved = com.mawaqeet.prayer.core.LocationLabelResolver.resolve(
+            candidates = emptyList(),
+            latitude = 31.2140,
+            longitude = 29.9470
+        )
+        assertEquals("سموحة", resolved.displayName)
+        assertEquals("الإسكندرية، مصر", resolved.regionSubtitle)
+    }
 }

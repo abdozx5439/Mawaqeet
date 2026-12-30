@@ -5,10 +5,15 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
+import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
+import java.util.concurrent.atomic.AtomicBoolean
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -107,11 +112,16 @@ class MainActivity : ComponentActivity() {
                 val fine = perms[Manifest.permission.ACCESS_FINE_LOCATION] == true
                 val coarse = perms[Manifest.permission.ACCESS_COARSE_LOCATION] == true
                 if (fine || coarse) {
-                    fetchBestLastLocation()?.let { loc ->
-                        viewModel.applyGpsCoordinates(loc.latitude, loc.longitude)
-                    } ?: viewModel.showStatus("تعذر قراءة الموقع الآن — جرب اختيار المدينة يدوياً")
+                    requestAccurateLocation { loc ->
+                        if (loc != null) {
+                            viewModel.applyGpsCoordinates(loc.latitude, loc.longitude)
+                        } else {
+                            viewModel.setLocatingGps(false)
+                            viewModel.showStatus("فعّل خدمة الموقع (GPS) أو اختر مدينتك/حيك يدوياً")
+                        }
+                    }
                 } else {
-                    viewModel.showStatus("تم رفض صلاحية الموقع — يمكنك اختيار مدينتك من القائمة")
+                    viewModel.showStatus("تم رفض صلاحية الموقع — يمكنك اختيار مدينتك أو حيك من القائمة")
                 }
             }
 
@@ -239,9 +249,14 @@ class MainActivity : ComponentActivity() {
                                             Manifest.permission.ACCESS_COARSE_LOCATION
                                         ) == PackageManager.PERMISSION_GRANTED
                                         if (fineOk || coarseOk) {
-                                            fetchBestLastLocation()?.let { loc ->
-                                                viewModel.applyGpsCoordinates(loc.latitude, loc.longitude)
-                                            } ?: viewModel.showStatus("فعّل خدمة الموقع (GPS) أو اختر مدينتك يدوياً")
+                                            requestAccurateLocation { loc ->
+                                                if (loc != null) {
+                                                    viewModel.applyGpsCoordinates(loc.latitude, loc.longitude)
+                                                } else {
+                                                    viewModel.setLocatingGps(false)
+                                                    viewModel.showStatus("فعّل خدمة الموقع (GPS) أو اختر مدينتك/حيك يدوياً")
+                                                }
+                                            }
                                         } else {
                                             locationPermissionLauncher.launch(
                                                 arrayOf(
@@ -264,13 +279,106 @@ class MainActivity : ComponentActivity() {
     }
 
     @SuppressLint("MissingPermission")
-    private fun fetchBestLastLocation(): Location? {
+    private fun requestAccurateLocation(onResult: (Location?) -> Unit) {
         val lm = getSystemService(LOCATION_SERVICE) as LocationManager
-        val providers = lm.getProviders(true)
+        val enabledProviders = runCatching { lm.getProviders(true) }.getOrDefault(emptyList())
+        if (enabledProviders.isEmpty()) {
+            onResult(fetchBestLastLocation(lm))
+            return
+        }
+
+        // Prefer high-accuracy GPS or Fused provider so we resolve district/neighborhood instead of governorate
+        val orderedProviders = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && LocationManager.FUSED_PROVIDER in enabledProviders) {
+                add(LocationManager.FUSED_PROVIDER)
+            }
+            if (LocationManager.GPS_PROVIDER in enabledProviders) add(LocationManager.GPS_PROVIDER)
+            if (LocationManager.NETWORK_PROVIDER in enabledProviders) add(LocationManager.NETWORK_PROVIDER)
+        }
+        val chosenProvider = orderedProviders.firstOrNull() ?: enabledProviders.first()
+
+        viewModel.setLocatingGps(true)
+        val delivered = AtomicBoolean(false)
+        val mainHandler = Handler(Looper.getMainLooper())
+        val cancelSignal = CancellationSignal()
+
+        fun finishWith(location: Location?) {
+            if (delivered.compareAndSet(false, true)) {
+                mainHandler.removeCallbacksAndMessages(null)
+                runCatching { cancelSignal.cancel() }
+                onResult(location ?: fetchBestLastLocation(lm))
+            }
+        }
+
+        // Timeout after 7 seconds and fall back to the most accurate cached location
+        mainHandler.postDelayed({ finishWith(null) }, 7_000L)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching {
+                lm.getCurrentLocation(
+                    chosenProvider,
+                    cancelSignal,
+                    ContextCompat.getMainExecutor(this)
+                ) { loc ->
+                    // If chosen GPS provider returned null, try network before giving up
+                    if (loc != null) {
+                        finishWith(loc)
+                    } else if (chosenProvider != LocationManager.NETWORK_PROVIDER &&
+                        LocationManager.NETWORK_PROVIDER in enabledProviders
+                    ) {
+                        runCatching {
+                            lm.getCurrentLocation(
+                                LocationManager.NETWORK_PROVIDER,
+                                cancelSignal,
+                                ContextCompat.getMainExecutor(this)
+                            ) { netLoc -> finishWith(netLoc) }
+                        }.onFailure { finishWith(null) }
+                    } else {
+                        finishWith(null)
+                    }
+                }
+            }.onFailure {
+                finishWith(null)
+            }
+        } else {
+            val singleListener = object : LocationListener {
+                override fun onLocationChanged(location: Location) {
+                    runCatching { lm.removeUpdates(this) }
+                    finishWith(location)
+                }
+
+                @Deprecated("Deprecated in Java")
+                override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+                override fun onProviderEnabled(provider: String) = Unit
+                override fun onProviderDisabled(provider: String) = Unit
+            }
+            mainHandler.postDelayed({ runCatching { lm.removeUpdates(singleListener) } }, 7_000L)
+            runCatching {
+                @Suppress("DEPRECATION")
+                lm.requestSingleUpdate(chosenProvider, singleListener, Looper.getMainLooper())
+            }.onFailure {
+                finishWith(null)
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun fetchBestLastLocation(lm: LocationManager): Location? {
+        val providers = runCatching { lm.getProviders(true) }.getOrDefault(emptyList())
         var best: Location? = null
+        val now = System.currentTimeMillis()
         for (provider in providers) {
             val loc = runCatching { lm.getLastKnownLocation(provider) }.getOrNull() ?: continue
-            if (best == null || loc.accuracy < best.accuracy) {
+            if (best == null) {
+                best = loc
+                continue
+            }
+            // Prefer significantly fresher fixes, otherwise prefer better accuracy
+            val locAgeMs = (now - loc.time).coerceAtLeast(0L)
+            val bestAgeMs = (now - best.time).coerceAtLeast(0L)
+            val locIsFresh = locAgeMs < 10 * 60_000L
+            val bestIsFresh = bestAgeMs < 10 * 60_000L
+            if ((locIsFresh && !bestIsFresh) || (locIsFresh == bestIsFresh && loc.accuracy < best.accuracy)) {
                 best = loc
             }
         }

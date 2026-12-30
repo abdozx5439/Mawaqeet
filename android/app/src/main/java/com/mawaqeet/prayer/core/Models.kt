@@ -244,7 +244,8 @@ data class CityOption(
     val nameAr: String,
     val countryAr: String,
     val latitude: Double,
-    val longitude: Double
+    val longitude: Double,
+    val areaAr: String = ""
 )
 
 fun formatMinutesArabic(minutes: Int): String {

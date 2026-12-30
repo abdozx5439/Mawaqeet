@@ -9,10 +9,12 @@
 ## تحميل تطبيق الأندرويد (APK) وتطبيق ويندوز
 
 اضغط مباشرة لتحميل النسخ الجاهزة:
-- [**تحميل تطبيق الأندرويد الجديد — `Mawaqeet-v1.1.0-debug.apk` (17 MB)**](https://github.com/abdozx5439/Mawaqeet/raw/main/releases/Mawaqeet-v1.1.0-debug.apk) *(الأحدث — شعار جديد + إغلاق تلقائي للأذان أو عند قلب الهاتف + تقويم هجري وميلادي + واجهة رئيسية أكثر حيوية)*
-- [**تحميل النسخة السابقة — `Mawaqeet-v1.0.0-debug.apk` (16 MB)**](https://github.com/abdozx5439/Mawaqeet/raw/main/releases/Mawaqeet-v1.0.0-debug.apk) *(Android 7.0+)*
+- [**تحميل تطبيق الأندرويد الأحدث — `Mawaqeet-v1.2.0-debug.apk` (17 MB)**](https://github.com/abdozx5439/Mawaqeet/raw/main/releases/Mawaqeet-v1.2.0-debug.apk) *(الأحدث — تحديد الموقع بدقة الحي/المدينة + إغلاق تلقائي للأذان أو عند قلب الهاتف + تقويم هجري وميلادي + شعار جديد)*
+- [**النسخة السابقة — `Mawaqeet-v1.1.0-debug.apk` (17 MB)**](https://github.com/abdozx5439/Mawaqeet/raw/main/releases/Mawaqeet-v1.1.0-debug.apk)
+- [**تحميل النسخة الأولى — `Mawaqeet-v1.0.0-debug.apk` (16 MB)**](https://github.com/abdozx5439/Mawaqeet/raw/main/releases/Mawaqeet-v1.0.0-debug.apk) *(Android 7.0+)*
 - [**تحميل تطبيق اللابتوب لويندوز — `Mawaqeet-Desktop-Windows.zip`**](https://github.com/abdozx5439/Mawaqeet/raw/main/releases/Mawaqeet-Desktop-Windows.zip) *(Windows 10/11 + ودجت سطح المكتب)*
 
+**SHA-256 للـ APK (`v1.2.0`):** `1e5b9c8aa944a4ed49fb29844c472eabe0e6a0cecc51d9177213497e38f8b60c`  
 **SHA-256 للـ APK (`v1.1.0`):** `3c8f0d9ee6075f3757c1c1814e85b7bc71b36a67d3e8c5adf79e95831d4f739c`  
 **SHA-256 للـ APK (`v1.0.0`):** `26c89646cee2798c8fd3fc07fd9a171441bf1a29899c9673697290b7f252b321`
 

@@ -2,7 +2,9 @@ package com.mawaqeet.prayer.ui
 
 import android.app.Application
 import android.content.Intent
+import android.location.Address
 import android.location.Geocoder
+import android.os.Build
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -14,21 +16,27 @@ import com.mawaqeet.prayer.core.CityOption
 import com.mawaqeet.prayer.core.DailyPrayerTimes
 import com.mawaqeet.prayer.core.HijriCalendar
 import com.mawaqeet.prayer.core.HijriDate
+import com.mawaqeet.prayer.core.LocationLabelResolver
 import com.mawaqeet.prayer.core.NextPrayerInfo
 import com.mawaqeet.prayer.core.PrayerAlarm
 import com.mawaqeet.prayer.core.PrayerTimeCalculator
 import com.mawaqeet.prayer.core.PrayerType
+import com.mawaqeet.prayer.core.RawGeocodedAddress
 import com.mawaqeet.prayer.core.ToneType
 import com.mawaqeet.prayer.core.WidgetSettings
 import com.mawaqeet.prayer.data.SettingsRepository
 import com.mawaqeet.prayer.widget.WidgetUpdater
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.Locale
+import kotlin.coroutines.resume
 
 data class MainUiState(
     val settings: AppSettings = AppSettings(),
@@ -42,7 +50,8 @@ data class MainUiState(
     val adhkarProgress: Map<String, Int> = emptyMap(),
     val tasbeehCount: Int = 0,
     val tasbeehPhraseIndex: Int = 0,
-    val statusMessage: String? = null
+    val statusMessage: String? = null,
+    val isLocatingGps: Boolean = false
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -122,42 +131,99 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectCity(city: CityOption) {
+        val subtitle = listOfNotNull(
+            city.areaAr.takeIf { it.isNotBlank() && it != city.nameAr },
+            city.countryAr.takeIf { it.isNotBlank() }
+        ).joinToString("، ")
         updateSettings {
             it.copy(
                 cityName = city.nameAr,
-                countryName = city.countryAr,
+                countryName = subtitle,
                 latitude = city.latitude,
                 longitude = city.longitude,
                 useGpsLocation = false
             )
         }
-        showStatus("تم اختيار مدينة ${city.nameAr}")
+        showStatus("تم اختيار: ${city.nameAr}" + if (subtitle.isNotBlank()) " ($subtitle)" else "")
+    }
+
+    fun setLocatingGps(locating: Boolean) {
+        _uiState.value = _uiState.value.copy(isLocatingGps = locating)
     }
 
     fun applyGpsCoordinates(latitude: Double, longitude: Double) {
-        val cityLabel = runCatching {
-            @Suppress("DEPRECATION")
-            val geocoder = Geocoder(getApplication(), Locale("ar"))
-            val result = geocoder.getFromLocation(latitude, longitude, 1)?.firstOrNull()
-            result?.subAdminArea ?: result?.locality ?: result?.adminArea
-        }.getOrNull() ?: "موقعي الحالي"
-
-        val countryLabel = runCatching {
-            @Suppress("DEPRECATION")
-            val geocoder = Geocoder(getApplication(), Locale("ar"))
-            geocoder.getFromLocation(latitude, longitude, 1)?.firstOrNull()?.countryName
-        }.getOrNull() ?: ""
-
-        updateSettings {
-            it.copy(
-                cityName = cityLabel,
-                countryName = countryLabel,
+        viewModelScope.launch {
+            setLocatingGps(true)
+            val addresses = fetchGeocodedAddresses(latitude, longitude)
+            val rawList = addresses.map { addr ->
+                RawGeocodedAddress(
+                    subLocality = addr.subLocality,
+                    locality = addr.locality,
+                    subAdminArea = addr.subAdminArea,
+                    adminArea = addr.adminArea,
+                    countryName = addr.countryName,
+                    featureName = addr.featureName,
+                    thoroughfare = addr.thoroughfare
+                )
+            }
+            val resolved = LocationLabelResolver.resolve(
+                candidates = rawList,
                 latitude = latitude,
-                longitude = longitude,
-                useGpsLocation = true
+                longitude = longitude
             )
+            updateSettings {
+                it.copy(
+                    cityName = resolved.displayName,
+                    countryName = resolved.regionSubtitle,
+                    latitude = latitude,
+                    longitude = longitude,
+                    useGpsLocation = true
+                )
+            }
+            setLocatingGps(false)
+            val detail = if (resolved.regionSubtitle.isNotBlank()) {
+                "${resolved.displayName} — ${resolved.regionSubtitle}"
+            } else {
+                resolved.displayName
+            }
+            showStatus("تم تحديد الموقع: $detail")
         }
-        showStatus("تم تحديد الموقع: $cityLabel")
+    }
+
+    private suspend fun fetchGeocodedAddresses(latitude: Double, longitude: Double): List<Address> {
+        val ctx = getApplication<Application>()
+        if (!Geocoder.isPresent()) return emptyList()
+        val geocoder = Geocoder(ctx, Locale("ar"))
+
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            suspendCancellableCoroutine { cont ->
+                runCatching {
+                    geocoder.getFromLocation(
+                        latitude,
+                        longitude,
+                        5,
+                        object : Geocoder.GeocodeListener {
+                            override fun onGeocode(addresses: MutableList<Address>) {
+                                if (cont.isActive) cont.resume(addresses)
+                            }
+
+                            override fun onError(errorMessage: String?) {
+                                if (cont.isActive) cont.resume(emptyList())
+                            }
+                        }
+                    )
+                }.onFailure {
+                    if (cont.isActive) cont.resume(emptyList())
+                }
+            }
+        } else {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    @Suppress("DEPRECATION")
+                    geocoder.getFromLocation(latitude, longitude, 5).orEmpty()
+                }.getOrDefault(emptyList())
+            }
+        }
     }
 
     fun adjustPrayerOffset(prayer: PrayerType, delta: Int) {
