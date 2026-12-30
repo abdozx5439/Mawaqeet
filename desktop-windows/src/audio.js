@@ -43,9 +43,18 @@ window.MawaqeetAudio = (function () {
       totalMs += durMs;
     });
     if (loop && active) {
-      loopTimer = setTimeout(() => { if (active) playNotes(notes, true); }, totalMs + 350);
+      loopTimer = setTimeout(() => { if (active) playNotes(notes, true, onCompleteRef); }, totalMs + 350);
+    } else if (!loop && active) {
+      loopTimer = setTimeout(() => {
+        if (active) {
+          active = false;
+          if (typeof onCompleteRef === 'function') onCompleteRef();
+        }
+      }, totalMs + 250);
     }
   }
+
+  let onCompleteRef = null;
 
   const MELODIES = {
     ADHAN_MELODY: [[293.66, 650, 0.7], [311.13, 450, 0.65], [369.99, 850, 0.85], [392.0, 950, 0.9], [0, 260, 0], [392.0, 500, 0.75], [369.99, 650, 0.7], [311.13, 550, 0.6], [293.66, 1100, 0.75]],
@@ -54,13 +63,20 @@ window.MawaqeetAudio = (function () {
     CLASSIC_ALARM: [[880.0, 220, 0.9], [0, 120, 0], [880.0, 220, 0.9], [0, 120, 0], [1046.5, 320, 1.0], [0, 500, 0]]
   };
 
-  function play(tone, customPath, loop = false) {
+  function play(tone, customPath, loop = false, onComplete = null) {
     stop();
     active = true;
+    onCompleteRef = onComplete;
     if (tone === 'CUSTOM_AUDIO' && customPath) {
       const normalized = customPath.startsWith('file://') ? customPath : 'file:///' + customPath.replace(/\\/g, '/').replace(/^\/+/, '');
       audioEl = new Audio(normalized);
       audioEl.loop = Boolean(loop);
+      if (!loop) {
+        audioEl.addEventListener('ended', () => {
+          active = false;
+          if (typeof onComplete === 'function') onComplete();
+        });
+      }
       audioEl.play().catch(() => {
         playNotes(MELODIES.ADHAN_MELODY, loop);
       });

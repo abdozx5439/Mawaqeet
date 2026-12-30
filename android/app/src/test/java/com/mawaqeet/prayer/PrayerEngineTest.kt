@@ -128,4 +128,39 @@ class PrayerEngineTest {
         assertEquals("قبل الفجر بـ 20 دقيقة", before.timingDescription())
         assertEquals("بعد الظهر بـ 10 دقائق", after.timingDescription())
     }
+
+    @Test
+    fun hijriToGregorianRoundTripAndMonthBuilders() {
+        val gregorianDays = HijriCalendar.getGregorianMonthDays(2026, 12, offsetDays = 0)
+        assertEquals(31, gregorianDays.size)
+        for (info in gregorianDays) {
+            val back = HijriCalendar.toGregorian(info.hijri.year, info.hijri.month, info.hijri.day, offsetDays = 0)
+            assertEquals("Year mismatch for ${info.hijri}", info.gregorianYear, back.get(Calendar.YEAR))
+            assertEquals("Month mismatch for ${info.hijri}", info.gregorianMonth, back.get(Calendar.MONTH) + 1)
+            assertEquals("Day mismatch for ${info.hijri}", info.gregorianDay, back.get(Calendar.DAY_OF_MONTH))
+        }
+
+        val ramadanDays = HijriCalendar.getHijriMonthDays(1448, 9, offsetDays = 0)
+        assertTrue("Ramadan should have 29 or 30 days, got ${ramadanDays.size}", ramadanDays.size in 29..30)
+        assertEquals(1, ramadanDays.first().hijri.day)
+        assertEquals(9, ramadanDays.first().hijri.month)
+        assertEquals("بداية شهر رمضان المبارك", ramadanDays.first().occasion)
+        assertTrue("All days in Hijri month should be month 9", ramadanDays.all { it.hijri.month == 9 })
+    }
+
+    @Test
+    fun hijriToGregorianRespectsOffsetDays() {
+        val cal = Calendar.getInstance().apply {
+            clear()
+            set(2026, Calendar.DECEMBER, 30)
+            set(Calendar.HOUR_OF_DAY, 12)
+        }
+        for (offset in -2..2) {
+            val h = HijriCalendar.fromGregorian(cal, offsetDays = offset)
+            val back = HijriCalendar.toGregorian(h.year, h.month, h.day, offsetDays = offset)
+            assertEquals("Offset $offset year", 2026, back.get(Calendar.YEAR))
+            assertEquals("Offset $offset month", 12, back.get(Calendar.MONTH) + 1)
+            assertEquals("Offset $offset day", 30, back.get(Calendar.DAY_OF_MONTH))
+        }
+    }
 }

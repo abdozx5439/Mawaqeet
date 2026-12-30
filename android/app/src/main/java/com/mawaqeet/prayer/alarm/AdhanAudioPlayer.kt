@@ -7,8 +7,11 @@ import android.media.AudioTrack
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import com.mawaqeet.prayer.core.ToneType
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -17,45 +20,78 @@ import kotlin.math.sin
  * Plays prayer alarms and tone previews: supports user-selected MP3/audio URIs,
  * system alarm ringtones, and synthesized spiritual built-in tones via AudioTrack
  * so every alarm works reliably offline without external media downloads.
+ *
+ * Fires [onComplete] on the main thread when non-looping playback finishes naturally
+ * (or fails unrecoverably) so alarms can automatically close themselves.
  */
 class AdhanAudioPlayer(private val context: Context) {
 
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var mediaPlayer: MediaPlayer? = null
     private var synthThread: Thread? = null
     private val isPlayingFlag = AtomicBoolean(false)
+    private val generation = AtomicInteger(0)
 
-    fun play(toneType: ToneType, customUri: String? = null, loop: Boolean = true) {
+    fun play(
+        toneType: ToneType,
+        customUri: String? = null,
+        loop: Boolean = false,
+        onComplete: (() -> Unit)? = null
+    ) {
         stop()
+        val myGen = generation.incrementAndGet()
         isPlayingFlag.set(true)
+
+        val notifyComplete: () -> Unit = {
+            if (generation.get() == myGen) {
+                isPlayingFlag.set(false)
+                mainHandler.post {
+                    if (generation.get() == myGen) {
+                        onComplete?.invoke()
+                    }
+                }
+            }
+        }
 
         when (toneType) {
             ToneType.CUSTOM_URI -> {
                 val uri = customUri?.let { runCatching { Uri.parse(it) }.getOrNull() }
-                if (uri != null && playUri(uri, loop)) return
-                playSystemAlarm(loop)
+                if (uri != null && playUri(uri, loop, myGen, notifyComplete)) return
+                if (!playSystemAlarm(loop, myGen, notifyComplete)) {
+                    playSynthesized(ToneType.ADHAN_MELODY, loop, myGen, notifyComplete)
+                }
             }
             ToneType.SYSTEM_ALARM -> {
-                if (!playSystemAlarm(loop)) {
-                    playSynthesized(ToneType.CLASSIC_ALARM, loop)
+                if (!playSystemAlarm(loop, myGen, notifyComplete)) {
+                    playSynthesized(ToneType.CLASSIC_ALARM, loop, myGen, notifyComplete)
                 }
             }
             ToneType.ADHAN_MELODY,
             ToneType.TAKBEER_CHIME,
             ToneType.SOFT_BELL,
             ToneType.CLASSIC_ALARM -> {
-                playSynthesized(toneType, loop)
+                playSynthesized(toneType, loop, myGen, notifyComplete)
             }
         }
     }
 
-    private fun playSystemAlarm(loop: Boolean): Boolean {
+    private fun playSystemAlarm(
+        loop: Boolean,
+        myGen: Int,
+        onComplete: () -> Unit
+    ): Boolean {
         val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             ?: return false
-        return playUri(uri, loop)
+        return playUri(uri, loop, myGen, onComplete)
     }
 
-    private fun playUri(uri: Uri, loop: Boolean): Boolean {
+    private fun playUri(
+        uri: Uri,
+        loop: Boolean,
+        myGen: Int,
+        onComplete: () -> Unit
+    ): Boolean {
         return runCatching {
             val mp = MediaPlayer().apply {
                 setAudioAttributes(
@@ -66,6 +102,19 @@ class AdhanAudioPlayer(private val context: Context) {
                 )
                 setDataSource(context, uri)
                 isLooping = loop
+                setOnCompletionListener {
+                    if (!loop && generation.get() == myGen) {
+                        releaseMediaPlayerOnly()
+                        onComplete()
+                    }
+                }
+                setOnErrorListener { _, _, _ ->
+                    if (!loop && generation.get() == myGen) {
+                        releaseMediaPlayerOnly()
+                        onComplete()
+                    }
+                    true
+                }
                 prepare()
                 start()
             }
@@ -76,11 +125,17 @@ class AdhanAudioPlayer(private val context: Context) {
         }
     }
 
-    private fun playSynthesized(toneType: ToneType, loop: Boolean) {
+    private fun playSynthesized(
+        toneType: ToneType,
+        loop: Boolean,
+        myGen: Int,
+        onComplete: () -> Unit
+    ) {
         val sampleRate = 22050
         val pcm = buildMelodySamples(toneType, sampleRate)
         synthThread = Thread {
             var track: AudioTrack? = null
+            var completedNaturally = false
             try {
                 val minBuf = AudioTrack.getMinBufferSize(
                     sampleRate,
@@ -116,11 +171,25 @@ class AdhanAudioPlayer(private val context: Context) {
                         offset += len
                     }
                 } while (loop && isPlayingFlag.get() && !Thread.currentThread().isInterrupted)
+
+                if (!loop && isPlayingFlag.get() && !Thread.currentThread().isInterrupted) {
+                    // Let remaining buffered audio finish draining naturally
+                    val tailWaitMs = ((minBuf.toLong() * 500L) / sampleRate).coerceIn(120L, 600L)
+                    Thread.sleep(tailWaitMs)
+                    completedNaturally = true
+                }
+            } catch (_: InterruptedException) {
+                // Stopped deliberately
             } catch (_: Throwable) {
-                // Gracefully stop if interrupted or audio device unavailable
+                if (!loop && isPlayingFlag.get()) {
+                    completedNaturally = true
+                }
             } finally {
                 runCatching { track?.stop() }
                 runCatching { track?.release() }
+                if (completedNaturally && generation.get() == myGen) {
+                    onComplete()
+                }
             }
         }.apply {
             isDaemon = true
@@ -163,14 +232,20 @@ class AdhanAudioPlayer(private val context: Context) {
                 Triple(523.25, 900, 0.42),
                 Triple(0.0, 1000, 0.0)
             )
-            // Clear classic alarm pulse
+            // Clear classic alarm pulse (plays a dignified 2-phrase sequence)
             else -> listOf(
                 Triple(880.0, 220, 0.75),
                 Triple(0.0, 120, 0.0),
                 Triple(880.0, 220, 0.75),
                 Triple(0.0, 120, 0.0),
                 Triple(1046.5, 320, 0.80),
-                Triple(0.0, 600, 0.0)
+                Triple(0.0, 500, 0.0),
+                Triple(880.0, 220, 0.75),
+                Triple(0.0, 120, 0.0),
+                Triple(880.0, 220, 0.75),
+                Triple(0.0, 120, 0.0),
+                Triple(1046.5, 320, 0.80),
+                Triple(0.0, 450, 0.0)
             )
         }
 
@@ -206,12 +281,17 @@ class AdhanAudioPlayer(private val context: Context) {
         return out
     }
 
-    fun stop() {
-        isPlayingFlag.set(false)
-        synthThread?.interrupt()
-        synthThread = null
+    private fun releaseMediaPlayerOnly() {
         runCatching { mediaPlayer?.stop() }
         runCatching { mediaPlayer?.release() }
         mediaPlayer = null
+    }
+
+    fun stop() {
+        generation.incrementAndGet()
+        isPlayingFlag.set(false)
+        synthThread?.interrupt()
+        synthThread = null
+        releaseMediaPlayerOnly()
     }
 }

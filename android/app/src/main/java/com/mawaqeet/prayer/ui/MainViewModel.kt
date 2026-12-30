@@ -209,12 +209,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             stopTonePreview()
             return
         }
-        previewPlayer.play(toneType, customUri, loop = false)
         _uiState.value = _uiState.value.copy(playingPreviewTone = toneType)
-        viewModelScope.launch {
-            delay(5000L)
+        previewPlayer.play(toneType, customUri, loop = false) {
             if (_uiState.value.playingPreviewTone == toneType) {
-                stopTonePreview()
+                _uiState.value = _uiState.value.copy(playingPreviewTone = null)
             }
         }
     }

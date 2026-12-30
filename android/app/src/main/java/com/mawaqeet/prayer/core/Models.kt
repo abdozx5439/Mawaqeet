@@ -218,7 +218,8 @@ data class AppSettings(
     val appThemeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val widgetSettings: WidgetSettings = WidgetSettings(),
     val autoSilent: AutoSilentSettings = AutoSilentSettings(),
-    val useGpsLocation: Boolean = false
+    val useGpsLocation: Boolean = false,
+    val flipToStopAdhan: Boolean = true
 ) {
     fun offsetFor(prayer: PrayerType): Int = manualOffsetsMinutes[prayer] ?: 0
 }

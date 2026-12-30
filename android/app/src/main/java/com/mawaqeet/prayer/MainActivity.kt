@@ -46,17 +46,19 @@ import androidx.core.content.ContextCompat
 import com.mawaqeet.prayer.core.PrayerType
 import com.mawaqeet.prayer.ui.MainViewModel
 import com.mawaqeet.prayer.ui.screens.AlarmsScreen
+import com.mawaqeet.prayer.ui.screens.CalendarScreen
 import com.mawaqeet.prayer.ui.screens.HomeScreen
 import com.mawaqeet.prayer.ui.screens.QiblaAdhkarScreen
 import com.mawaqeet.prayer.ui.screens.SettingsScreen
 import com.mawaqeet.prayer.ui.screens.WidgetScreen
 import com.mawaqeet.prayer.ui.theme.MawaqeetTheme
+import androidx.compose.material.icons.rounded.CalendarMonth
 
 private enum class MainTab(val label: String, val icon: ImageVector) {
     HOME("الرئيسية", Icons.Rounded.Home),
+    CALENDAR("التقويم", Icons.Rounded.CalendarMonth),
     ALARMS("المنبهات", Icons.Rounded.Alarm),
-    WIDGETS("الودجت", Icons.Rounded.Widgets),
-    QIBLA("القبلة والأذكار", Icons.Rounded.Explore),
+    QIBLA("القبلة", Icons.Rounded.Explore),
     SETTINGS("الإعدادات", Icons.Rounded.Settings)
 }
 
@@ -70,11 +72,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             val state by viewModel.uiState.collectAsState()
             var selectedTab by remember { mutableStateOf(MainTab.HOME) }
+            var showWidgetsPage by remember { mutableStateOf(false) }
             var qiblaInitialSubTab by remember { mutableIntStateOf(0) }
             var preselectedAlarmPrayer by remember { mutableStateOf<PrayerType?>(null) }
             var openCityPicker by remember { mutableStateOf(false) }
             var pickedAudio by remember { mutableStateOf<Pair<String, String>?>(null) }
             val snackbarHostState = remember { SnackbarHostState() }
+
+            androidx.activity.compose.BackHandler(enabled = showWidgetsPage) {
+                showWidgetsPage = false
+            }
 
             // Request notification permission on Android 13+ once
             val notifPermissionLauncher = rememberLauncherForActivityResult(
@@ -140,8 +147,11 @@ class MainActivity : ComponentActivity() {
                             NavigationBar {
                                 MainTab.entries.forEach { tab ->
                                     NavigationBarItem(
-                                        selected = selectedTab == tab,
-                                        onClick = { selectedTab = tab },
+                                        selected = !showWidgetsPage && selectedTab == tab,
+                                        onClick = {
+                                            showWidgetsPage = false
+                                            selectedTab = tab
+                                        },
                                         icon = { Icon(tab.icon, contentDescription = tab.label) },
                                         label = { Text(tab.label, fontSize = 10.sp, maxLines = 1) }
                                     )
@@ -150,7 +160,14 @@ class MainActivity : ComponentActivity() {
                         }
                     ) { innerPadding ->
                         Box(modifier = Modifier.padding(innerPadding)) {
-                            when (selectedTab) {
+                            if (showWidgetsPage) {
+                                WidgetScreen(
+                                    state = state,
+                                    onUpdateWidget = viewModel::updateWidgetSettings,
+                                    onRefreshNow = viewModel::refreshWidgetsNow,
+                                    onShowMessage = viewModel::showStatus
+                                )
+                            } else when (selectedTab) {
                                 MainTab.HOME -> HomeScreen(
                                     state = state,
                                     onPrayerClick = { prayer ->
@@ -161,6 +178,9 @@ class MainActivity : ComponentActivity() {
                                         openCityPicker = true
                                         selectedTab = MainTab.SETTINGS
                                     },
+                                    onOpenCalendar = {
+                                        selectedTab = MainTab.CALENDAR
+                                    },
                                     onOpenQibla = {
                                         qiblaInitialSubTab = 0
                                         selectedTab = MainTab.QIBLA
@@ -170,8 +190,12 @@ class MainActivity : ComponentActivity() {
                                         selectedTab = MainTab.QIBLA
                                     },
                                     onOpenWidgets = {
-                                        selectedTab = MainTab.WIDGETS
+                                        showWidgetsPage = true
                                     }
+                                )
+
+                                MainTab.CALENDAR -> CalendarScreen(
+                                    state = state
                                 )
 
                                 MainTab.ALARMS -> AlarmsScreen(
@@ -188,13 +212,6 @@ class MainActivity : ComponentActivity() {
                                     onStopPreviewTone = viewModel::stopTonePreview,
                                     onTestAlarm = viewModel::triggerTestAlarm,
                                     nextTriggerProvider = viewModel::nextTriggerFor
-                                )
-
-                                MainTab.WIDGETS -> WidgetScreen(
-                                    state = state,
-                                    onUpdateWidget = viewModel::updateWidgetSettings,
-                                    onRefreshNow = viewModel::refreshWidgetsNow,
-                                    onShowMessage = viewModel::showStatus
                                 )
 
                                 MainTab.QIBLA -> QiblaAdhkarScreen(
@@ -235,7 +252,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                     },
                                     onUpdateSettings = viewModel::updateSettings,
-                                    onAdjustPrayerOffset = viewModel::adjustPrayerOffset
+                                    onAdjustPrayerOffset = viewModel::adjustPrayerOffset,
+                                    onOpenWidgets = { showWidgetsPage = true }
                                 )
                             }
                         }

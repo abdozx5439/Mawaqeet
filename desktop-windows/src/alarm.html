@@ -75,7 +75,9 @@
         document.getElementById('label').textContent = data.label || 'منبه الصلاة';
         document.getElementById('desc').textContent = [data.prayerNameAr, data.timingDesc].filter(Boolean).join(' • ');
         document.getElementById('snoozeBtn').textContent = `غفوة لمدة ${MawaqeetEngine.formatMinutesAr(data.snoozeMinutes || 5)}`;
-        window.MawaqeetAudio.play(data.tone || 'ADHAN_MELODY', data.customAudioPath || '', true);
+        window.MawaqeetAudio.play(data.tone || 'ADHAN_MELODY', data.customAudioPath || '', false, () => {
+          if (window.mawaqeetAPI) window.mawaqeetAPI.dismissAlarm();
+        });
       });
     }
     document.getElementById('stopBtn').addEventListener('click', () => {

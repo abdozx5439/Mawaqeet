@@ -80,7 +80,8 @@ fun SettingsScreen(
     onSelectCity: (CityOption) -> Unit,
     onRequestGpsLocation: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
-    onAdjustPrayerOffset: (PrayerType, Int) -> Unit
+    onAdjustPrayerOffset: (PrayerType, Int) -> Unit,
+    onOpenWidgets: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val settings = state.settings
@@ -385,6 +386,45 @@ fun SettingsScreen(
                             label = { Text(mode.arabicName, fontSize = 11.sp) }
                         )
                     }
+                }
+            }
+        }
+
+        // Adhan & Flip-to-Stop Settings
+        item {
+            SectionCard("إيقاف الأذان الذكي") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("إيقاف الأذان عند قلب الهاتف", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "اقلب الهاتف على وجهه لإسكات وإغلاق الأذان فوراً — كما يُغلق تلقائياً بعد انتهاء الملف الصوتي",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = settings.flipToStopAdhan,
+                        onCheckedChange = { enabled ->
+                            onUpdateSettings { it.copy(flipToStopAdhan = enabled) }
+                        }
+                    )
+                }
+            }
+        }
+
+        // Widget Customization Shortcut
+        item {
+            SectionCard("ودجت الشاشة الرئيسية") {
+                OutlinedButton(
+                    onClick = onOpenWidgets,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("فتح إعدادات وتخصيص الودجت (صغير / كبير / شفاف)", fontSize = 12.sp)
                 }
             }
         }

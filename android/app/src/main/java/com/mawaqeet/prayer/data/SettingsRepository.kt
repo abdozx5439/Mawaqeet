@@ -77,7 +77,8 @@ class SettingsRepository(context: Context) {
                 appThemeMode = enumOrDefault(json.optString("appThemeMode"), AppThemeMode.SYSTEM),
                 widgetSettings = widget,
                 autoSilent = silent,
-                useGpsLocation = json.optBoolean("useGpsLocation", false)
+                useGpsLocation = json.optBoolean("useGpsLocation", false),
+                flipToStopAdhan = json.optBoolean("flipToStopAdhan", true)
             )
         }.getOrDefault(AppSettings())
     }
@@ -119,6 +120,7 @@ class SettingsRepository(context: Context) {
             put("widgetSettings", widgetObj)
             put("autoSilent", silentObj)
             put("useGpsLocation", settings.useGpsLocation)
+            put("flipToStopAdhan", settings.flipToStopAdhan)
         }
         prefs.edit().putString(KEY_SETTINGS, json.toString()).apply()
     }
