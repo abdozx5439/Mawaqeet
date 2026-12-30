@@ -8,9 +8,11 @@
 
 ## تحميل تطبيق الأندرويد (APK) وتطبيق ويندوز
 
-افتح صفحة [**Releases (الإصدارات)**](https://github.com/abdozx5439/Mawaqeet/releases/latest) ونزّل:
-- **`Mawaqeet-v1.0.0-debug.apk`** — للتثبيت المباشر على هواتف أندرويد (Android 7.0+).
-- **`Mawaqeet-Desktop-Windows.zip`** — لتشغيل نسخة اللابتوب وودجت سطح المكتب على ويندوز 10/11.
+اضغط مباشرة لتحميل النسخ الجاهزة:
+- [**تحميل تطبيق الأندرويد — `Mawaqeet-v1.0.0-debug.apk` (16 MB)**](https://github.com/abdozx5439/Mawaqeet/raw/main/releases/Mawaqeet-v1.0.0-debug.apk) *(Android 7.0+)*
+- [**تحميل تطبيق اللابتوب لويندوز — `Mawaqeet-Desktop-Windows.zip`**](https://github.com/abdozx5439/Mawaqeet/raw/main/releases/Mawaqeet-Desktop-Windows.zip) *(Windows 10/11 + ودجت سطح المكتب)*
+
+**SHA-256 للـ APK:** `26c89646cee2798c8fd3fc07fd9a171441bf1a29899c9673697290b7f252b321`
 
 ---
 
