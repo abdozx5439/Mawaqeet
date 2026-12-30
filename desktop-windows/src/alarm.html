@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>منبه مواقيت</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; background: transparent;
+      font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+      overflow: hidden;
+    }
+    .popup {
+      width: 100%; height: 100%;
+      border-radius: 26px;
+      background: linear-gradient(160deg, #0E4D3B, #072B21 65%, #041913);
+      border: 1.5px solid rgba(240,201,109,0.45);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 26px 24px;
+      box-shadow: 0 22px 50px rgba(0,0,0,0.55);
+    }
+    .badge { color: #F0C96D; font-size: 13px; font-weight: 600; }
+    .clock { font-size: 38px; font-weight: 800; letter-spacing: 1px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .orb {
+      width: 84px; height: 84px; border-radius: 50%;
+      background: rgba(240,201,109,0.16);
+      border: 2px solid rgba(240,201,109,0.5);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 38px;
+      animation: pulse 1.3s ease-in-out infinite alternate;
+    }
+    @keyframes pulse { from { transform: scale(0.94); } to { transform: scale(1.07); } }
+    .title { font-size: 22px; font-weight: 800; text-align: center; margin-top: 12px; }
+    .desc { font-size: 13px; color: #C7E0D7; margin-top: 4px; text-align: center; }
+    .actions { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+    button {
+      width: 100%; border: none; border-radius: 14px; padding: 12px;
+      font-size: 15px; font-weight: 800; cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    button:hover { opacity: 0.94; }
+    button:active { transform: scale(0.98); }
+    .stop-btn { background: #F0C96D; color: #08241C; }
+    .snooze-btn { background: rgba(255,255,255,0.08); color: #F0C96D; border: 1px solid rgba(240,201,109,0.45); }
+  </style>
+</head>
+<body>
+  <div class="popup">
+    <div style="text-align:center">
+      <div class="badge">مواقيت • تذكير بالصلاة</div>
+      <div id="clock" class="clock">--:--</div>
+    </div>
+    <div style="display:flex; flex-direction:column; align-items:center">
+      <div class="orb">🌙</div>
+      <div id="label" class="title">منبه الصلاة</div>
+      <div id="desc" class="desc">حان الآن وقت التنبيه</div>
+    </div>
+    <div class="actions">
+      <button id="stopBtn" class="stop-btn">إيقاف المنبه</button>
+      <button id="snoozeBtn" class="snooze-btn">غفوة 5 دقائق</button>
+    </div>
+  </div>
+  <script src="core/engine.js"></script>
+  <script src="audio.js"></script>
+  <script>
+    let payload = null;
+    if (window.mawaqeetAPI) {
+      window.mawaqeetAPI.onAlarmData(data => {
+        payload = data;
+        document.getElementById('clock').textContent = MawaqeetEngine.formatClock(data.triggerMs || Date.now(), false);
+        document.getElementById('label').textContent = data.label || 'منبه الصلاة';
+        document.getElementById('desc').textContent = [data.prayerNameAr, data.timingDesc].filter(Boolean).join(' • ');
+        document.getElementById('snoozeBtn').textContent = `غفوة لمدة ${MawaqeetEngine.formatMinutesAr(data.snoozeMinutes || 5)}`;
+        window.MawaqeetAudio.play(data.tone || 'ADHAN_MELODY', data.customAudioPath || '', true);
+      });
+    }
+    document.getElementById('stopBtn').addEventListener('click', () => {
+      window.MawaqeetAudio.stop();
+      if (window.mawaqeetAPI) window.mawaqeetAPI.dismissAlarm();
+    });
+    document.getElementById('snoozeBtn').addEventListener('click', () => {
+      window.MawaqeetAudio.stop();
+      if (window.mawaqeetAPI) window.mawaqeetAPI.snoozeAlarm(payload || { snoozeMinutes: 5 });
+    });
+  </script>
+</body>
+</html>

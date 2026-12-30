@@ -1,0 +1,52 @@
+{
+  "name": "mawaqeet-desktop",
+  "version": "1.0.0",
+  "description": "تطبيق مواقيت لسطح المكتب (ويندوز 10/11) — أوقات الصلاة، ودجت شفاف عائم، منبهات قبل/بعد الصلاة، كتم الصوت تلقائياً، أذكار والقبلة",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/engine.test.js",
+    "dist": "electron-builder --win",
+    "dist:portable": "electron-builder --win portable"
+  },
+  "keywords": [
+    "prayer-times",
+    "adhan",
+    "electron",
+    "desktop-widget",
+    "windows",
+    "arabic"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.mawaqeet.desktop",
+    "productName": "Mawaqeet",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "assets/app-icon.png",
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "مواقيت - أوقات الصلاة"
+    }
+  }
+}

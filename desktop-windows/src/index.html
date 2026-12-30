@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>مواقيت — أوقات الصلاة لسطح المكتب</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="../assets/app-icon.png" alt="مواقيت" />
+        <div>
+          <h1>مواقيت</h1>
+          <p>نسخة ويندوز + ودجت</p>
+        </div>
+      </div>
+      <button class="nav-btn active" data-tab="home">🕌 الرئيسية</button>
+      <button class="nav-btn" data-tab="alarms">⏰ المنبهات والأذان</button>
+      <button class="nav-btn" data-tab="widget">🧩 ودجت سطح المكتب</button>
+      <button class="nav-btn" data-tab="qibla">🧭 القبلة والأذكار</button>
+      <button class="nav-btn" data-tab="settings">⚙️ الإعدادات</button>
+
+      <div class="sidebar-footer">
+        <div>يعمل في الخلفية جنب الساعة في شريط المهام.</div>
+        <div id="sidebarNext" style="color:var(--primary);font-weight:700;margin-top:4px;"></div>
+      </div>
+    </aside>
+
+    <main class="content">
+      <!-- HOME TAB -->
+      <section id="tab-home" class="tab-panel active"></section>
+      <!-- ALARMS TAB -->
+      <section id="tab-alarms" class="tab-panel"></section>
+      <!-- WIDGET TAB -->
+      <section id="tab-widget" class="tab-panel"></section>
+      <!-- QIBLA & ADHKAR TAB -->
+      <section id="tab-qibla" class="tab-panel"></section>
+      <!-- SETTINGS TAB -->
+      <section id="tab-settings" class="tab-panel"></section>
+    </main>
+  </div>
+
+  <!-- Alarm Editor Modal -->
+  <div id="alarmModal" class="modal-backdrop">
+    <div class="modal" id="alarmModalBody"></div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="core/engine.js"></script>
+  <script src="audio.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

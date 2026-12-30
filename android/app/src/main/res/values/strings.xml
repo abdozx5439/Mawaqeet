@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">مواقيت</string>
+    <string name="widget_small_label">مواقيت — الصلاة القادمة (صغير)</string>
+    <string name="widget_large_label">مواقيت — جميع الصلوات (كبير)</string>
+    <string name="widget_small_description">يعرض الصلاة القادمة مع العداد التنازلي</string>
+    <string name="widget_large_description">يعرض جدول الصلوات الخمس والصلاة القادمة والتاريخ الهجري</string>
+    <string name="channel_alarms">منبهات والأذان</string>
+    <string name="channel_reminders">تذكيرات الصلاة</string>
+    <string name="channel_silent">وضع الصامت التلقائي</string>
+</resources>

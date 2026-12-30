@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>مواقيت Widget</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%;
+      background: transparent;
+      overflow: hidden;
+      font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+    }
+    .widget-wrap {
+      width: 100%; height: 100%;
+      padding: 4px;
+      display: flex;
+    }
+    .card {
+      width: 100%; height: 100%;
+      border-radius: 20px;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      border: 1px solid rgba(255,255,255,0.14);
+      backdrop-filter: blur(14px);
+      cursor: grab;
+      transition: background 0.2s ease;
+      overflow: hidden;
+    }
+    .card.locked { cursor: default; }
+    .card:active:not(.locked) { cursor: grabbing; }
+    .small-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .meta { font-size: 11px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .prayer-title { font-size: 21px; font-weight: 800; line-height: 1.15; }
+    .prayer-time { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .countdown { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .divider { height: 1px; margin: 8px 0; }
+    .large-header { display: flex; justify-content: space-between; align-items: center; }
+    .grid {
+      display: grid; gap: 4px; margin-top: 2px;
+      grid-template-columns: repeat(6, 1fr);
+    }
+    .grid.no-sunrise { grid-template-columns: repeat(5, 1fr); }
+    .cell {
+      border-radius: 10px;
+      padding: 6px 2px;
+      text-align: center;
+    }
+    .cell .lbl { font-size: 10px; opacity: 0.85; }
+    .cell .tm { font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .hint-lock { position: absolute; top: 8px; left: 10px; font-size: 10px; opacity: 0.5; }
+  </style>
+</head>
+<body>
+  <div class="widget-wrap">
+    <div id="card" class="card" title="اسحب لتحريك الودجت • اضغط مرتين لفتح التطبيق"></div>
+  </div>
+  <script src="core/engine.js"></script>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const kind = params.get('kind') === 'large' ? 'large' : 'small';
+    const card = document.getElementById('card');
+
+    let state = { settings: MawaqeetEngine.defaultSettings(), alarms: [] };
+
+    function hexToRgb(hex) {
+      const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || '#F0C96D');
+      return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [240, 201, 109];
+    }
+
+    function paletteFor(ws) {
+      const alpha = ws.theme === 'TRANSPARENT' ? Math.min(0.45, Math.max(0.05, ws.opacity)) : Math.max(0.08, Math.min(1, ws.opacity));
+      const [ar, ag, ab] = hexToRgb(ws.accentHex);
+      if (ws.theme === 'LIGHT') {
+        return {
+          bg: `rgba(250, 248, 242, ${alpha})`,
+          border: `rgba(14, 77, 59, ${Math.min(0.25, alpha)})`,
+          primary: '#10382C',
+          secondary: '#4A6359',
+          accent: '#0E5C45',
+          divider: 'rgba(16,56,44,0.16)',
+          pill: 'rgba(14,92,69,0.16)'
+        };
+      }
+      if (ws.theme === 'DARK') {
+        return {
+          bg: `rgba(18, 23, 26, ${alpha})`,
+          border: 'rgba(255,255,255,0.12)',
+          primary: '#FFFFFF',
+          secondary: '#B8C6CC',
+          accent: ws.accentHex || '#F0C96D',
+          divider: 'rgba(255,255,255,0.14)',
+          pill: `rgba(${ar},${ag},${ab},0.22)`
+        };
+      }
+      if (ws.theme === 'TRANSPARENT') {
+        return {
+          bg: `rgba(7, 29, 23, ${alpha})`,
+          border: 'rgba(255,255,255,0.18)',
+          primary: '#FFFFFF',
+          secondary: '#E6F2ED',
+          accent: ws.accentHex || '#F0C96D',
+          divider: 'rgba(255,255,255,0.2)',
+          pill: `rgba(${ar},${ag},${ab},0.28)`
+        };
+      }
+      return {
+        bg: `rgba(13, 74, 57, ${alpha})`,
+        border: 'rgba(240,201,109,0.26)',
+        primary: '#FFFFFF',
+        secondary: '#CBE0D8',
+        accent: ws.accentHex || '#F0C96D',
+        divider: 'rgba(255,255,255,0.16)',
+        pill: `rgba(${ar},${ag},${ab},0.24)`
+      };
+    }
+
+    function render() {
+      const s = state.settings;
+      const ws = s.widget || MawaqeetEngine.defaultSettings().widget;
+      const pal = paletteFor(ws);
+      const now = Date.now();
+      const next = MawaqeetEngine.findNextPrayer(now, s);
+      const hijri = MawaqeetEngine.getHijriDate(new Date(now), s.hijriOffset);
+      const rem = MawaqeetEngine.formatCountdown(next.timeMs - now);
+
+      card.style.background = pal.bg;
+      card.style.borderColor = pal.border;
+      card.style.color = pal.primary;
+      card.classList.toggle('locked', Boolean(ws.locked));
+
+      if (kind === 'small') {
+        card.innerHTML = `
+          ${ws.locked ? `<span class="hint-lock" style="color:${pal.secondary}">🔒</span>` : ''}
+          <div class="small-row">
+            <div style="min-width:0">
+              ${ws.showCity ? `<div class="meta" style="color:${pal.secondary}">${s.cityName}</div>` : ''}
+              <div class="prayer-title" style="color:${pal.primary}">${next.nameAr}</div>
+              ${ws.showHijri ? `<div class="meta" style="color:${pal.secondary}">${hijri.formatted}</div>` : ''}
+            </div>
+            <div style="text-align:left; flex-shrink:0">
+              <div class="prayer-time" style="color:${pal.accent}">${MawaqeetEngine.formatClock(next.timeMs, ws.use24h)}</div>
+              <div class="countdown" style="color:${pal.primary}">متبقي ${rem}</div>
+            </div>
+          </div>
+        `;
+      } else {
+        const list = ws.showSunrise
+          ? MawaqeetEngine.PRAYERS
+          : MawaqeetEngine.PRAYERS.filter(p => p.obligatory);
+        card.innerHTML = `
+          ${ws.locked ? `<span class="hint-lock" style="color:${pal.secondary}">🔒</span>` : ''}
+          <div class="large-header">
+            <div>
+              ${ws.showCity ? `<div style="font-size:13px;font-weight:800;color:${pal.accent}">${s.cityName}</div>` : ''}
+              ${ws.showHijri ? `<div class="meta" style="color:${pal.secondary}">${hijri.formatted}</div>` : ''}
+            </div>
+            <div style="text-align:left">
+              <div style="font-size:12px;font-weight:700;color:${pal.primary}">القادمة: ${next.nameAr}</div>
+              <div class="countdown" style="font-size:14px;color:${pal.accent}">${rem}</div>
+            </div>
+          </div>
+          <div class="divider" style="background:${pal.divider}"></div>
+          <div class="grid ${ws.showSunrise ? '' : 'no-sunrise'}">
+            ${list.map(p => {
+              const active = !next.isTomorrow && next.key === p.key;
+              return `
+                <div class="cell" style="background:${active ? pal.pill : 'transparent'}">
+                  <div class="lbl" style="color:${active ? pal.accent : pal.secondary}; font-weight:${active ? 800 : 500}">${p.nameAr}</div>
+                  <div class="tm" style="color:${pal.primary}">${MawaqeetEngine.formatClockShort(next.today.times[p.key], ws.use24h)}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+    }
+
+    // Smooth dragging with IPC + lock support
+    let dragging = false, lastX = 0, lastY = 0;
+    card.addEventListener('mousedown', (e) => {
+      if (state.settings.widget.locked || e.button !== 0) return;
+      dragging = true;
+      lastX = e.screenX;
+      lastY = e.screenY;
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      const dx = e.screenX - lastX;
+      const dy = e.screenY - lastY;
+      lastX = e.screenX;
+      lastY = e.screenY;
+      if (window.mawaqeetAPI && (dx || dy)) {
+        window.mawaqeetAPI.moveWidgetBy(kind, dx, dy);
+      }
+    });
+    window.addEventListener('mouseup', () => { dragging = false; });
+    card.addEventListener('dblclick', () => {
+      if (window.mawaqeetAPI) window.mawaqeetAPI.openMainApp();
+    });
+
+    if (window.mawaqeetAPI) {
+      window.mawaqeetAPI.getState().then(data => { state = data; render(); });
+      window.mawaqeetAPI.onStateUpdated(data => { state = data; render(); });
+    }
+    setInterval(render, 1000);
+  </script>
+</body>
+</html>
