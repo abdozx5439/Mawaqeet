@@ -31,8 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MenuBook
@@ -42,7 +40,6 @@ import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WbTwilight
-import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -99,8 +96,7 @@ fun HomeScreen(
     onCityClick: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenQibla: () -> Unit,
-    onOpenAdhkar: () -> Unit,
-    onOpenWidgets: () -> Unit
+    onOpenAdhkar: () -> Unit
 ) {
     val next = state.nextPrayer
     val remainingMs = (next.timeMillis - state.nowMillis).coerceAtLeast(0L)
@@ -480,104 +476,6 @@ fun HomeScreen(
             }
         }
 
-        // Illustrated Dual Calendar Highlight Banner
-        item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(104.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .border(1.dp, MawaqeetColors.Gold.copy(alpha = 0.28f), RoundedCornerShape(22.dp))
-                    .clickable { onOpenCalendar() }
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.banner_calendar),
-                    contentDescription = "التقويم الهجري والميلادي",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color(0xEE041B15),
-                                    Color(0xC2062B21),
-                                    Color(0x55062019)
-                                )
-                            )
-                        )
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(46.dp)
-                                .background(Color(0x44F0C96D), RoundedCornerShape(14.dp))
-                                .border(0.8.dp, MawaqeetColors.GoldBright.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CalendarMonth,
-                                contentDescription = null,
-                                tint = MawaqeetColors.GoldBright,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "التقويم الهجري والميلادي",
-                                color = Color.White,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Text(
-                                text = "تعرّف على مواعيد الصلاة في جميع أيام السنة",
-                                color = Color(0xFFD6ECE3),
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MawaqeetColors.GoldBright
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "فتح",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF072B21)
-                            )
-                            Icon(
-                                imageVector = Icons.Rounded.ChevronLeft,
-                                contentDescription = null,
-                                tint = Color(0xFF072B21),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
         // Illustrated Daily Inspiration Verse Card
         item {
             Box(
@@ -741,83 +639,6 @@ fun HomeScreen(
                 manualOffsetMin = if (hasCustomOffset) state.settings.offsetFor(prayer) else 0,
                 onClick = { onPrayerClick(prayer) }
             )
-        }
-
-        // Illustrated Widget Shortcut Card
-        item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(88.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .border(0.8.dp, MawaqeetColors.Gold.copy(alpha = 0.25f), RoundedCornerShape(20.dp))
-                    .clickable { onOpenWidgets() }
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.banner_widget_card),
-                    contentDescription = "ودجت الشاشة الرئيسية",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color(0xEE041B15),
-                                    Color(0xC0062B21),
-                                    Color(0x77052019)
-                                )
-                            )
-                        )
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .background(Color(0x33F0C96D), CircleShape)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Widgets,
-                                contentDescription = null,
-                                tint = MawaqeetColors.GoldBright,
-                                modifier = Modifier.size(21.dp)
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = "تخصيص ودجت الشاشة الرئيسية",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                            Text(
-                                text = "صغير أو كبير • شفاف • داكن • فاتح • زمردي",
-                                fontSize = 11.sp,
-                                color = Color(0xFFD5EBE2)
-                            )
-                        }
-                    }
-                    Text(
-                        text = "فتح",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MawaqeetColors.GoldBright
-                    )
-                }
-            }
         }
     }
 }

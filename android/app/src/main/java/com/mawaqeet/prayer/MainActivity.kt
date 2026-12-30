@@ -234,9 +234,6 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onOpenAdhkar = {
                                         navigateTo(NavDestination.Tab(MainTab.QIBLA, qiblaSubTab = 1))
-                                    },
-                                    onOpenWidgets = {
-                                        navigateTo(NavDestination.Widgets)
                                     }
                                 )
 
