@@ -9,7 +9,8 @@
 ## تحميل تطبيق الأندرويد (APK) وتطبيق ويندوز
 
 اضغط مباشرة لتحميل النسخ الجاهزة:
-- [**تحميل تطبيق الأندرويد الأحدث — `Mawaqeet-v1.2.3-debug.apk` (17 MB)**](https://github.com/abdozx5439/Mawaqeet/raw/main/releases/Mawaqeet-v1.2.3-debug.apk) *(الأحدث — تبسيط الشاشة الرئيسية بإزالة بطاقتي التقويم والودجت)*
+- [**تحميل تطبيق الأندرويد الأحدث — `Mawaqeet-v1.2.4-debug.apk` (17 MB)**](https://github.com/abdozx5439/Mawaqeet/raw/main/releases/Mawaqeet-v1.2.4-debug.apk) *(الأحدث — إزالة جدول الشهر من التقويم، تبسيط البوصلة مع الحفاظ على اللون الذهبي، وزيادة أذكار الصباح والمساء إلى 24 ذكراً لكل منهما)*
+- [**النسخة السابقة — `Mawaqeet-v1.2.3-debug.apk` (17 MB)**](https://github.com/abdozx5439/Mawaqeet/raw/main/releases/Mawaqeet-v1.2.3-debug.apk) *(تبسيط الشاشة الرئيسية بإزالة بطاقتي التقويم والودجت)*
 - [**النسخة السابقة — `Mawaqeet-v1.2.2-debug.apk` (17 MB)**](https://github.com/abdozx5439/Mawaqeet/raw/main/releases/Mawaqeet-v1.2.2-debug.apk) *(تصميم جديد فاخر لبوصلة القبلة مع دوران ناعم وهالة محاذاة وإرشاد بالدرجات)*
 - [**النسخة السابقة — `Mawaqeet-v1.2.1-debug.apk` (17 MB)**](https://github.com/abdozx5439/Mawaqeet/raw/main/releases/Mawaqeet-v1.2.1-debug.apk) *(رجوع متدرّج بزر الرجوع داخل التطبيق + تصميم جديد لإشعار المنبه بهوية مواقيت)*
 - [**النسخة السابقة — `Mawaqeet-v1.2.0-debug.apk` (17 MB)**](https://github.com/abdozx5439/Mawaqeet/raw/main/releases/Mawaqeet-v1.2.0-debug.apk) *(تحديد الموقع بدقة الحي/المدينة + إغلاق تلقائي للأذان أو عند قلب الهاتف + تقويم هجري وميلادي + شعار جديد)*
@@ -17,6 +18,7 @@
 - [**تحميل النسخة الأولى — `Mawaqeet-v1.0.0-debug.apk` (16 MB)**](https://github.com/abdozx5439/Mawaqeet/raw/main/releases/Mawaqeet-v1.0.0-debug.apk) *(Android 7.0+)*
 - [**تحميل تطبيق اللابتوب لويندوز — `Mawaqeet-Desktop-Windows.zip`**](https://github.com/abdozx5439/Mawaqeet/raw/main/releases/Mawaqeet-Desktop-Windows.zip) *(Windows 10/11 + ودجت سطح المكتب)*
 
+**SHA-256 للـ APK (`v1.2.4`):** `6942d31dd4bde68fb1165e12dc5511f6bf645d3cb05c0441b570f107c31c956a`  
 **SHA-256 للـ APK (`v1.2.3`):** `39cbbe98e5b9e369a57516a61d21033a4a172b6e9328bcb86623e10fbc3ef632`  
 **SHA-256 للـ APK (`v1.2.2`):** `375f007d3d7132dbc6ee65da1af64245792a26865d78b408e3d593a4609c357b`  
 **SHA-256 للـ APK (`v1.2.1`):** `0aaa9643a509fc8f573639d639bd23271f9bffbcbfbd8cbf0a6fef54e0350d7a`  

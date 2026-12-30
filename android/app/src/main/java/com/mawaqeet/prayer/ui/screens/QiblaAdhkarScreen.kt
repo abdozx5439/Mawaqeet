@@ -331,12 +331,6 @@ private fun QiblaCompassView(
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
     }
-    val degreePaint = remember {
-        AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
-            textAlign = AndroidPaint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-        }
-    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -352,7 +346,7 @@ private fun QiblaCompassView(
                 label = "pill_bg"
             )
             val pillBorder by animateColorAsState(
-                targetValue = if (isAligned) Color(0xFF39E09B) else MawaqeetColors.Gold.copy(alpha = 0.55f),
+                targetValue = if (isAligned) Color(0xFF39E09B) else MawaqeetColors.Gold.copy(alpha = 0.5f),
                 animationSpec = tween(250),
                 label = "pill_border"
             )
@@ -375,7 +369,7 @@ private fun QiblaCompassView(
                 color = pillBg,
                 shape = RoundedCornerShape(50),
                 border = BorderStroke(1.dp, pillBorder),
-                shadowElevation = if (isAligned) 6.dp else 1.dp
+                shadowElevation = if (isAligned) 4.dp else 1.dp
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
@@ -398,139 +392,82 @@ private fun QiblaCompassView(
             }
         }
 
-        // Luxury Emerald & Gold Compass Dial
+        // Clean, Minimal Gold & Emerald Compass
         item {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(318.dp)
+                    .size(292.dp)
                     .padding(top = 6.dp)
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val center = Offset(size.width / 2f, size.height / 2f + 4.dp.toPx())
-                    val outerRadius = (size.minDimension / 2f) - 18.dp.toPx()
-                    val bezelThickness = 9.dp.toPx()
-                    val dialRadius = outerRadius - bezelThickness
+                    val center = Offset(size.width / 2f, size.height / 2f + 6.dp.toPx())
+                    val ringRadius = (size.minDimension / 2f) - 20.dp.toPx()
+                    val dialRadius = ringRadius - 3.dp.toPx()
 
-                    // 1. Soft breathing glow halo behind the bezel
-                    val glowRadius = (outerRadius + 16.dp.toPx()) * (if (isAligned) pulseFactor else 1f)
+                    // Soft alignment glow behind the compass ring
+                    if (isAligned) {
+                        val glowRadius = (ringRadius + 16.dp.toPx()) * pulseFactor
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    accentColor.copy(alpha = 0.28f),
+                                    Color.Transparent
+                                ),
+                                center = center,
+                                radius = glowRadius
+                            ),
+                            radius = glowRadius,
+                            center = center
+                        )
+                    }
+
+                    // Calm deep emerald dial face
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                accentColor.copy(alpha = if (isAligned) 0.38f else 0.16f),
-                                accentColor.copy(alpha = if (isAligned) 0.14f else 0.04f),
-                                Color.Transparent
+                                Color(0xFF104939),
+                                Color(0xFF07281F)
                             ),
                             center = center,
-                            radius = glowRadius
-                        ),
-                        radius = glowRadius,
-                        center = center
-                    )
-
-                    // 2. Metallic gold outer bezel ring
-                    drawCircle(
-                        brush = Brush.linearGradient(
-                            colors = if (isAligned) {
-                                listOf(
-                                    Color(0xFF1A8F62),
-                                    Color(0xFF69F0B8),
-                                    Color(0xFF0E6846),
-                                    Color(0xFF42E3A0)
-                                )
-                            } else {
-                                listOf(
-                                    Color(0xFF8C6621),
-                                    Color(0xFFF6D98B),
-                                    Color(0xFFB38632),
-                                    Color(0xFFF2CB6E),
-                                    Color(0xFF705019)
-                                )
-                            },
-                            start = Offset(center.x - outerRadius, center.y - outerRadius),
-                            end = Offset(center.x + outerRadius, center.y + outerRadius)
-                        ),
-                        radius = outerRadius,
-                        center = center
-                    )
-
-                    // Inner recessed dark groove between bezel and dial
-                    drawCircle(
-                        color = Color(0xFF041913),
-                        radius = dialRadius + 2.5.dp.toPx(),
-                        center = center
-                    )
-
-                    // 3. Deep emerald radial dial face
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Color(0xFF136049),
-                                Color(0xFF093629),
-                                Color(0xFF041B15)
-                            ),
-                            center = Offset(center.x, center.y - dialRadius * 0.16f),
-                            radius = dialRadius * 1.15f
+                            radius = dialRadius * 1.1f
                         ),
                         radius = dialRadius,
                         center = center
                     )
 
-                    // Delicate inner concentric rings
+                    // Thin, refined gold outer ring
                     drawCircle(
-                        color = MawaqeetColors.GoldBright.copy(alpha = 0.28f),
-                        radius = dialRadius - 2.dp.toPx(),
+                        brush = Brush.linearGradient(
+                            colors = if (isAligned) {
+                                listOf(Color(0xFF28B87E), Color(0xFF69F0B8))
+                            } else {
+                                listOf(
+                                    Color(0xFFC59638),
+                                    Color(0xFFF5D88A),
+                                    Color(0xFFB5862D)
+                                )
+                            },
+                            start = Offset(center.x - ringRadius, center.y - ringRadius),
+                            end = Offset(center.x + ringRadius, center.y + ringRadius)
+                        ),
+                        radius = ringRadius,
                         center = center,
-                        style = Stroke(width = 1.dp.toPx())
-                    )
-                    drawCircle(
-                        color = MawaqeetColors.GoldBright.copy(alpha = 0.16f),
-                        radius = dialRadius * 0.67f,
-                        center = center,
-                        style = Stroke(width = 1.dp.toPx())
-                    )
-                    drawCircle(
-                        color = MawaqeetColors.GoldBright.copy(alpha = 0.11f),
-                        radius = dialRadius * 0.44f,
-                        center = center,
-                        style = Stroke(width = 1.dp.toPx())
+                        style = Stroke(width = 3.5.dp.toPx())
                     )
 
-                    // 4. Subtle 8-point Islamic star (Rub el Hizb) watermark
-                    val starSide = dialRadius * 0.72f
-                    val starColor = MawaqeetColors.GoldBright.copy(alpha = if (isAligned) 0.18f else 0.10f)
-                    for (angle in listOf(0f, 45f)) {
-                        rotate(degrees = angle, pivot = center) {
-                            drawRect(
-                                color = starColor,
-                                topLeft = Offset(center.x - starSide / 2f, center.y - starSide / 2f),
-                                size = Size(starSide, starSide),
-                                style = Stroke(width = 1.1.dp.toPx())
-                            )
-                        }
-                    }
-
-                    // 5. Rotating dial: graduations, degree numbers, Arabic cardinals & Qibla marker
+                    // Rotating dial: 12 minimal ticks & upright Arabic cardinal letters
                     rotate(degrees = animatedDial, pivot = center) {
-                        for (deg in 0 until 360 step 5) {
+                        for (deg in 0 until 360 step 30) {
                             val rad = (deg - 90) * PI / 180.0
                             val isCardinal = deg % 90 == 0
-                            val isMajor = deg % 30 == 0
-                            val isMedium = deg % 15 == 0
-                            val tickOuter = dialRadius - 5.dp.toPx()
-                            val tickLen = when {
-                                isCardinal -> 15.dp.toPx()
-                                isMajor -> 12.dp.toPx()
-                                isMedium -> 8.dp.toPx()
-                                else -> 5.dp.toPx()
-                            }
+                            val tickOuter = dialRadius - 6.dp.toPx()
+                            val tickLen = if (isCardinal) 11.dp.toPx() else 6.dp.toPx()
                             val tickInner = tickOuter - tickLen
                             val tickColor = when {
-                                deg == 0 -> Color(0xFFFF6464)
+                                deg == 0 -> Color(0xFFFF7A7A)
                                 isCardinal -> MawaqeetColors.GoldBright
-                                isMajor -> MawaqeetColors.GoldBright.copy(alpha = 0.78f)
-                                isMedium -> Color(0xFFDCEBE5).copy(alpha = 0.55f)
-                                else -> Color(0xFFDCEBE5).copy(alpha = 0.25f)
+                                else -> MawaqeetColors.Gold.copy(alpha = 0.45f)
                             }
                             drawLine(
                                 color = tickColor,
@@ -542,55 +479,19 @@ private fun QiblaCompassView(
                                     center.x + (tickOuter * cos(rad)).toFloat(),
                                     center.y + (tickOuter * sin(rad)).toFloat()
                                 ),
-                                strokeWidth = when {
-                                    isCardinal -> 2.4.dp.toPx()
-                                    isMajor -> 1.8.dp.toPx()
-                                    else -> 1.dp.toPx()
-                                },
+                                strokeWidth = if (isCardinal) 2.2.dp.toPx() else 1.2.dp.toPx(),
                                 cap = StrokeCap.Round
                             )
                         }
 
-                        // Small ruby-red North triangle at 0°
-                        val northY = center.y - dialRadius + 2.dp.toPx()
-                        val northTri = Path().apply {
-                            moveTo(center.x, northY + 1.dp.toPx())
-                            lineTo(center.x - 5.dp.toPx(), northY + 9.dp.toPx())
-                            lineTo(center.x + 5.dp.toPx(), northY + 9.dp.toPx())
-                            close()
-                        }
-                        drawPath(northTri, color = Color(0xFFFF5E5E))
-
-                        // Glowing Qibla diamond marker pinned on the dial at exact bearing
-                        rotate(degrees = qiblaBearing.toFloat(), pivot = center) {
-                            val markerY = center.y - dialRadius + 7.dp.toPx()
-                            val diamond = Path().apply {
-                                moveTo(center.x, markerY - 6.dp.toPx())
-                                lineTo(center.x + 5.dp.toPx(), markerY)
-                                lineTo(center.x, markerY + 6.dp.toPx())
-                                lineTo(center.x - 5.dp.toPx(), markerY)
-                                close()
-                            }
-                            drawCircle(
-                                color = accentColor.copy(alpha = 0.35f),
-                                radius = 9.dp.toPx(),
-                                center = Offset(center.x, markerY)
-                            )
-                            drawPath(diamond, color = accentColor)
-                        }
-
-                        // Arabic cardinal labels (kept upright as dial rotates)
-                        val labelRadius = dialRadius * 0.77f
+                        val labelRadius = dialRadius * 0.76f
                         val cardinals = listOf(
-                            0 to ("ش" to Color(0xFFFF8686)),
+                            0 to ("ش" to Color(0xFFFF8F8F)),
                             90 to ("ق" to MawaqeetColors.GoldBright),
-                            180 to ("ج" to MawaqeetColors.GoldBright),
-                            270 to ("غ" to MawaqeetColors.GoldBright)
+                            180 to ("ج" to MawaqeetColors.GoldBright.copy(alpha = 0.85f)),
+                            270 to ("غ" to MawaqeetColors.GoldBright.copy(alpha = 0.85f))
                         )
                         cardinalPaint.textSize = 15.sp.toPx()
-                        degreePaint.textSize = 9.5.sp.toPx()
-                        degreePaint.color = Color(0xFFE7D9B8).copy(alpha = 0.65f).toArgb()
-
                         drawIntoCanvas { canvas ->
                             val nc = canvas.nativeCanvas
                             val cardOffset = (cardinalPaint.descent() + cardinalPaint.ascent()) / 2f
@@ -605,139 +506,78 @@ private fun QiblaCompassView(
                                 nc.drawText(text, tx, ty - cardOffset, cardinalPaint)
                                 nc.restore()
                             }
-
-                            // Subtle degree markers every 30° (excluding cardinals)
-                            val degOffset = (degreePaint.descent() + degreePaint.ascent()) / 2f
-                            for (deg in 30 until 360 step 30) {
-                                if (deg % 90 == 0) continue
-                                val rad = (deg - 90) * PI / 180.0
-                                val tx = center.x + (labelRadius * cos(rad)).toFloat()
-                                val ty = center.y + (labelRadius * sin(rad)).toFloat()
-                                nc.save()
-                                nc.rotate(-animatedDial, tx, ty)
-                                nc.drawText("$deg", tx, ty - degOffset, degreePaint)
-                                nc.restore()
-                            }
                         }
                     }
 
-                    // 6. Faceted two-tone Qibla needle + refined Kaaba emblem
+                    // Clean tapered Qibla arrow + simple Kaaba badge
                     rotate(degrees = animatedNeedle, pivot = center) {
-                        val needleTipY = center.y - dialRadius * 0.62f
-                        val tailY = center.y + dialRadius * 0.38f
-                        val halfWidth = 11.dp.toPx()
+                        val tipY = center.y - dialRadius * 0.56f
+                        val tailY = center.y + dialRadius * 0.28f
+                        val halfWidth = 8.5.dp.toPx()
 
-                        // Subtle drop shadow
-                        val shadowPath = Path().apply {
-                            moveTo(center.x, needleTipY + 2.dp.toPx())
-                            lineTo(center.x - halfWidth, center.y + 3.dp.toPx())
-                            lineTo(center.x, tailY + 2.dp.toPx())
-                            lineTo(center.x + halfWidth, center.y + 3.dp.toPx())
-                            close()
-                        }
-                        drawPath(shadowPath, color = Color(0x4D000000))
-
-                        // Tail counterweight (emerald-slate two-tone)
-                        val tailLeft = Path().apply {
+                        // Subtle tail
+                        val tailPath = Path().apply {
                             moveTo(center.x, center.y)
-                            lineTo(center.x - halfWidth * 0.7f, center.y)
+                            lineTo(center.x - halfWidth * 0.6f, center.y)
                             lineTo(center.x, tailY)
+                            lineTo(center.x + halfWidth * 0.6f, center.y)
                             close()
                         }
-                        val tailRight = Path().apply {
-                            moveTo(center.x, center.y)
-                            lineTo(center.x + halfWidth * 0.7f, center.y)
-                            lineTo(center.x, tailY)
-                            close()
-                        }
-                        drawPath(tailLeft, color = Color(0xFF47695E))
-                        drawPath(tailRight, color = Color(0xFF28423A))
+                        drawPath(tailPath, color = Color(0xFF3E6156))
 
-                        // Front pointer (faceted metallic gold, or vibrant emerald when aligned)
-                        val lightFacet = if (isAligned) Color(0xFF6CF7BA) else Color(0xFFFFE394)
-                        val darkFacet = if (isAligned) Color(0xFF1A9E66) else Color(0xFFC49234)
-                        val frontLeft = Path().apply {
-                            moveTo(center.x, needleTipY)
+                        // Main golden (or aligned emerald) arrow
+                        val pointerPath = Path().apply {
+                            moveTo(center.x, tipY)
                             lineTo(center.x - halfWidth, center.y)
                             lineTo(center.x, center.y - 4.dp.toPx())
-                            close()
-                        }
-                        val frontRight = Path().apply {
-                            moveTo(center.x, needleTipY)
                             lineTo(center.x + halfWidth, center.y)
-                            lineTo(center.x, center.y - 4.dp.toPx())
                             close()
                         }
-                        drawPath(frontLeft, color = lightFacet)
-                        drawPath(frontRight, color = darkFacet)
+                        drawPath(pointerPath, color = accentColor)
 
-                        // Fine gold stem connecting spear tip to Kaaba emblem
-                        val kaabaCenterY = center.y - dialRadius * 0.78f
-                        drawLine(
-                            color = accentColor,
-                            start = Offset(center.x, needleTipY),
-                            end = Offset(center.x, kaabaCenterY + 11.dp.toPx()),
-                            strokeWidth = 2.dp.toPx(),
-                            cap = StrokeCap.Round
-                        )
-
-                        // Refined Kaaba emblem with glow, gold outline, Kiswah band & door
-                        val kSize = 20.dp.toPx()
+                        // Simple Kaaba badge above tip
+                        val kSize = 18.dp.toPx()
+                        val kCenterY = center.y - dialRadius * 0.68f
                         val kLeft = center.x - kSize / 2f
-                        val kTop = kaabaCenterY - kSize / 2f
-                        drawCircle(
-                            color = accentColor.copy(alpha = if (isAligned) 0.45f else 0.22f),
-                            radius = 16.dp.toPx(),
-                            center = Offset(center.x, kaabaCenterY)
-                        )
+                        val kTop = kCenterY - kSize / 2f
                         drawRoundRect(
-                            color = Color(0xFF121212),
+                            color = Color(0xFF141414),
                             topLeft = Offset(kLeft, kTop),
                             size = Size(kSize, kSize),
-                            cornerRadius = CornerRadius(3.5.dp.toPx(), 3.5.dp.toPx())
+                            cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
                         )
                         drawRoundRect(
                             color = accentColor,
                             topLeft = Offset(kLeft, kTop),
                             size = Size(kSize, kSize),
-                            cornerRadius = CornerRadius(3.5.dp.toPx(), 3.5.dp.toPx()),
-                            style = Stroke(width = 1.2.dp.toPx())
+                            cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                            style = Stroke(width = 1.4.dp.toPx())
                         )
-                        // Gold Kiswah band
                         drawRect(
-                            color = MawaqeetColors.GoldBright,
-                            topLeft = Offset(kLeft + 1.dp.toPx(), kTop + kSize * 0.26f),
-                            size = Size(kSize - 2.dp.toPx(), kSize * 0.14f)
-                        )
-                        // Small gold Kaaba door
-                        drawRect(
-                            color = MawaqeetColors.Gold,
-                            topLeft = Offset(center.x - 2.dp.toPx(), kTop + kSize * 0.54f),
-                            size = Size(4.dp.toPx(), kSize * 0.28f)
+                            color = accentColor,
+                            topLeft = Offset(kLeft + 1.5.dp.toPx(), kTop + kSize * 0.28f),
+                            size = Size(kSize - 3.dp.toPx(), kSize * 0.14f)
                         )
                     }
 
-                    // 7. Layered jewel center pivot
-                    drawCircle(color = Color(0xFF051C16), radius = 11.dp.toPx(), center = center)
+                    // Minimal center pivot
+                    drawCircle(color = Color(0xFF07281F), radius = 7.dp.toPx(), center = center)
                     drawCircle(
                         color = accentColor,
-                        radius = 8.5.dp.toPx(),
+                        radius = 5.5.dp.toPx(),
                         center = center,
                         style = Stroke(width = 2.dp.toPx())
                     )
-                    drawCircle(color = Color(0xFF0A392C), radius = 6.5.dp.toPx(), center = center)
-                    drawCircle(color = accentColor, radius = 3.2.dp.toPx(), center = center)
 
-                    // 8. Fixed top alignment chevron above the bezel (12 o'clock)
-                    val chevronBaseY = center.y - outerRadius - 3.dp.toPx()
-                    val chevronPath = Path().apply {
-                        moveTo(center.x, chevronBaseY + 2.dp.toPx())
-                        lineTo(center.x - 9.dp.toPx(), chevronBaseY - 12.dp.toPx())
-                        lineTo(center.x, chevronBaseY - 8.dp.toPx())
-                        lineTo(center.x + 9.dp.toPx(), chevronBaseY - 12.dp.toPx())
+                    // Fixed top alignment triangle (12 o'clock)
+                    val topY = center.y - ringRadius - 5.dp.toPx()
+                    val topTri = Path().apply {
+                        moveTo(center.x, topY + 2.dp.toPx())
+                        lineTo(center.x - 6.dp.toPx(), topY - 8.dp.toPx())
+                        lineTo(center.x + 6.dp.toPx(), topY - 8.dp.toPx())
                         close()
                     }
-                    drawPath(chevronPath, color = accentColor)
+                    drawPath(topTri, color = accentColor)
                 }
             }
         }

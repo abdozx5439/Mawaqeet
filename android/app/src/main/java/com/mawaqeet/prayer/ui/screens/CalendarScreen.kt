@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -35,7 +34,6 @@ import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,7 +55,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mawaqeet.prayer.R
@@ -65,7 +62,6 @@ import com.mawaqeet.prayer.core.CalendarDayInfo
 import com.mawaqeet.prayer.core.HijriCalendar
 import com.mawaqeet.prayer.core.PrayerTimeCalculator
 import com.mawaqeet.prayer.core.PrayerType
-import com.mawaqeet.prayer.core.dayOfWeekArabicFull
 import com.mawaqeet.prayer.core.formatClockTime
 import com.mawaqeet.prayer.ui.MainUiState
 import com.mawaqeet.prayer.ui.theme.MawaqeetColors
@@ -74,11 +70,6 @@ import java.util.Calendar
 private enum class CalendarMode(val label: String) {
     GREGORIAN("ميلادي"),
     HIJRI("هجري")
-}
-
-private enum class CalendarDisplayView(val label: String) {
-    MONTH_GRID("التقويم"),
-    MONTHLY_TABLE("جدول الشهر")
 }
 
 private val WEEKDAYS_RTL_HEADERS = listOf("سبت", "أحد", "إثن", "ثلا", "أرب", "خمي", "جمع")
@@ -108,7 +99,6 @@ fun CalendarScreen(state: MainUiState) {
     val offsetDays = state.settings.hijriOffsetDays
 
     var calendarMode by remember { mutableStateOf(CalendarMode.GREGORIAN) }
-    var displayView by remember { mutableStateOf(CalendarDisplayView.MONTH_GRID) }
 
     var gregYear by remember { mutableIntStateOf(state.todayTimes.year) }
     var gregMonth by remember { mutableIntStateOf(state.todayTimes.month) } // 1..12
@@ -364,37 +354,26 @@ fun CalendarScreen(state: MainUiState) {
             }
         }
 
-        // Calendar System & View Toggles
+        // Calendar System Toggle
         item {
-            Row(
+            SegmentedTogglePill(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                SegmentedTogglePill(
-                    modifier = Modifier.weight(1f),
-                    options = CalendarMode.entries.map { it.label },
-                    selectedIndex = calendarMode.ordinal,
-                    onSelect = { idx ->
-                        val nextMode = CalendarMode.entries[idx]
-                        if (nextMode != calendarMode) {
-                            calendarMode = nextMode
-                            if (nextMode == CalendarMode.HIJRI) {
-                                hijriYear = selectedHijri.year
-                                hijriMonth = selectedHijri.month
-                            } else {
-                                gregYear = selectedGregYear
-                                gregMonth = selectedGregMonth
-                            }
+                options = CalendarMode.entries.map { it.label },
+                selectedIndex = calendarMode.ordinal,
+                onSelect = { idx ->
+                    val nextMode = CalendarMode.entries[idx]
+                    if (nextMode != calendarMode) {
+                        calendarMode = nextMode
+                        if (nextMode == CalendarMode.HIJRI) {
+                            hijriYear = selectedHijri.year
+                            hijriMonth = selectedHijri.month
+                        } else {
+                            gregYear = selectedGregYear
+                            gregMonth = selectedGregMonth
                         }
                     }
-                )
-                SegmentedTogglePill(
-                    modifier = Modifier.weight(1f),
-                    options = CalendarDisplayView.entries.map { it.label },
-                    selectedIndex = displayView.ordinal,
-                    onSelect = { idx -> displayView = CalendarDisplayView.entries[idx] }
-                )
-            }
+                }
+            )
         }
 
         // Month Header & Navigator
@@ -454,7 +433,7 @@ fun CalendarScreen(state: MainUiState) {
                         }
                     }
 
-                    if (displayView == CalendarDisplayView.MONTH_GRID && monthDays.isNotEmpty()) {
+                    if (monthDays.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(12.dp))
                         // Weekday Headers
                         Row(modifier = Modifier.fillMaxWidth()) {
@@ -636,110 +615,6 @@ fun CalendarScreen(state: MainUiState) {
                             }
                         }
                     }
-                }
-            }
-        }
-
-        // Full Monthly Schedule Table when selected
-        if (displayView == CalendarDisplayView.MONTHLY_TABLE) {
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MawaqeetColors.Emerald)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "اليوم",
-                            modifier = Modifier.weight(1.3f),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MawaqeetColors.GoldBright
-                        )
-                        listOf("الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء").forEach { title ->
-                            Text(
-                                text = title,
-                                modifier = Modifier.weight(1f),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
-            }
-
-            items(monthDays) { info ->
-                val isToday = info.gregorianYear == state.todayTimes.year &&
-                    info.gregorianMonth == state.todayTimes.month &&
-                    info.gregorianDay == state.todayTimes.day
-                val isSelected = info.gregorianYear == selectedGregYear &&
-                    info.gregorianMonth == selectedGregMonth &&
-                    info.gregorianDay == selectedGregDay
-                val isFriday = info.dayOfWeek == Calendar.FRIDAY
-
-                val rowTimes = remember(info.gregorianYear, info.gregorianMonth, info.gregorianDay, state.settings) {
-                    PrayerTimeCalculator.calculateForCalendar(info.toCalendar(), state.settings)
-                }
-
-                val rowBg = when {
-                    isSelected -> MaterialTheme.colorScheme.primaryContainer
-                    isToday -> MawaqeetColors.Gold.copy(alpha = 0.14f)
-                    isFriday -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.32f)
-                    else -> MaterialTheme.colorScheme.surface
-                }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(rowBg)
-                        .clickable { selectDayInfo(info) }
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1.3f)) {
-                            Text(
-                                text = "${info.gregorianDay}/${info.gregorianMonth} • ${info.hijri.day}/${info.hijri.month}",
-                                fontSize = 10.sp,
-                                fontWeight = if (isSelected || isToday) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Clip
-                            )
-                            Text(
-                                text = dayOfWeekArabicFull(info.dayOfWeek).removePrefix("ال"),
-                                fontSize = 9.sp,
-                                color = if (isFriday) MawaqeetColors.Gold else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        PrayerType.entries.forEach { prayer ->
-                            val compactTime = formatClockTime(rowTimes.timeOf(prayer), use24Hour = true)
-                            Text(
-                                text = compactTime,
-                                modifier = Modifier.weight(1f),
-                                fontSize = 10.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (prayer == PrayerType.SUNRISE) {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                 }
             }
         }
