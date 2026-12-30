@@ -15,6 +15,7 @@ import android.os.Looper
 import android.provider.OpenableColumns
 import java.util.concurrent.atomic.AtomicBoolean
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -38,7 +39,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -67,6 +68,11 @@ private enum class MainTab(val label: String, val icon: ImageVector) {
     SETTINGS("الإعدادات", Icons.Rounded.Settings)
 }
 
+private sealed interface NavDestination {
+    data class Tab(val tab: MainTab, val qiblaSubTab: Int = 0) : NavDestination
+    data object Widgets : NavDestination
+}
+
 class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
@@ -76,16 +82,49 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val state by viewModel.uiState.collectAsState()
-            var selectedTab by remember { mutableStateOf(MainTab.HOME) }
-            var showWidgetsPage by remember { mutableStateOf(false) }
-            var qiblaInitialSubTab by remember { mutableIntStateOf(0) }
+            val backStack = remember {
+                mutableStateListOf<NavDestination>(NavDestination.Tab(MainTab.HOME))
+            }
+            val currentDestination = backStack.last()
+            val showWidgetsPage = currentDestination is NavDestination.Widgets
+            val selectedTab = (currentDestination as? NavDestination.Tab)?.tab ?: MainTab.SETTINGS
+            val qiblaSubTab = (currentDestination as? NavDestination.Tab)?.qiblaSubTab ?: 0
             var preselectedAlarmPrayer by remember { mutableStateOf<PrayerType?>(null) }
             var openCityPicker by remember { mutableStateOf(false) }
             var pickedAudio by remember { mutableStateOf<Pair<String, String>?>(null) }
             val snackbarHostState = remember { SnackbarHostState() }
 
-            androidx.activity.compose.BackHandler(enabled = showWidgetsPage) {
-                showWidgetsPage = false
+            fun navigateTo(destination: NavDestination) {
+                if (destination is NavDestination.Tab && destination.tab == MainTab.HOME) {
+                    viewModel.stopTonePreview()
+                    backStack.clear()
+                    backStack.add(NavDestination.Tab(MainTab.HOME))
+                    return
+                }
+                if (backStack.lastOrNull() == destination) return
+                if (currentDestination is NavDestination.Tab &&
+                    currentDestination.tab == MainTab.ALARMS &&
+                    (destination !is NavDestination.Tab || destination.tab != MainTab.ALARMS)
+                ) {
+                    viewModel.stopTonePreview()
+                }
+                if (backStack.size >= 25) {
+                    backStack.removeAt(1)
+                }
+                backStack.add(destination)
+            }
+
+            fun navigateBack() {
+                if (backStack.size > 1) {
+                    if (currentDestination is NavDestination.Tab && currentDestination.tab == MainTab.ALARMS) {
+                        viewModel.stopTonePreview()
+                    }
+                    backStack.removeAt(backStack.lastIndex)
+                }
+            }
+
+            BackHandler(enabled = backStack.size > 1) {
+                navigateBack()
             }
 
             // Request notification permission on Android 13+ once
@@ -159,8 +198,7 @@ class MainActivity : ComponentActivity() {
                                     NavigationBarItem(
                                         selected = !showWidgetsPage && selectedTab == tab,
                                         onClick = {
-                                            showWidgetsPage = false
-                                            selectedTab = tab
+                                            navigateTo(NavDestination.Tab(tab))
                                         },
                                         icon = { Icon(tab.icon, contentDescription = tab.label) },
                                         label = { Text(tab.label, fontSize = 10.sp, maxLines = 1) }
@@ -182,25 +220,23 @@ class MainActivity : ComponentActivity() {
                                     state = state,
                                     onPrayerClick = { prayer ->
                                         preselectedAlarmPrayer = prayer
-                                        selectedTab = MainTab.ALARMS
+                                        navigateTo(NavDestination.Tab(MainTab.ALARMS))
                                     },
                                     onCityClick = {
                                         openCityPicker = true
-                                        selectedTab = MainTab.SETTINGS
+                                        navigateTo(NavDestination.Tab(MainTab.SETTINGS))
                                     },
                                     onOpenCalendar = {
-                                        selectedTab = MainTab.CALENDAR
+                                        navigateTo(NavDestination.Tab(MainTab.CALENDAR))
                                     },
                                     onOpenQibla = {
-                                        qiblaInitialSubTab = 0
-                                        selectedTab = MainTab.QIBLA
+                                        navigateTo(NavDestination.Tab(MainTab.QIBLA, qiblaSubTab = 0))
                                     },
                                     onOpenAdhkar = {
-                                        qiblaInitialSubTab = 1
-                                        selectedTab = MainTab.QIBLA
+                                        navigateTo(NavDestination.Tab(MainTab.QIBLA, qiblaSubTab = 1))
                                     },
                                     onOpenWidgets = {
-                                        showWidgetsPage = true
+                                        navigateTo(NavDestination.Widgets)
                                     }
                                 )
 
@@ -226,7 +262,10 @@ class MainActivity : ComponentActivity() {
 
                                 MainTab.QIBLA -> QiblaAdhkarScreen(
                                     state = state,
-                                    initialSubTab = qiblaInitialSubTab,
+                                    selectedSubTab = qiblaSubTab,
+                                    onSelectSubTab = { subTab ->
+                                        navigateTo(NavDestination.Tab(MainTab.QIBLA, qiblaSubTab = subTab))
+                                    },
                                     onIncrementDhikr = viewModel::incrementDhikr,
                                     onResetGroup = viewModel::resetAdhkarGroup,
                                     onIncrementTasbeeh = viewModel::incrementTasbeeh,
@@ -268,7 +307,7 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onUpdateSettings = viewModel::updateSettings,
                                     onAdjustPrayerOffset = viewModel::adjustPrayerOffset,
-                                    onOpenWidgets = { showWidgetsPage = true }
+                                    onOpenWidgets = { navigateTo(NavDestination.Widgets) }
                                 )
                             }
                         }

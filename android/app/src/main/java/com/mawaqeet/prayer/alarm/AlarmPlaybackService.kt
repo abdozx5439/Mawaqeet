@@ -6,6 +6,15 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
+import android.graphics.RectF
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -16,9 +25,11 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import com.mawaqeet.prayer.R
 import com.mawaqeet.prayer.core.ToneType
+import com.mawaqeet.prayer.core.formatClockTime
 import com.mawaqeet.prayer.data.SettingsRepository
 
 class AlarmPlaybackService : Service(), SensorEventListener {
@@ -68,11 +79,23 @@ class AlarmPlaybackService : Service(), SensorEventListener {
         val vibrate = intent.getBooleanExtra(AlarmScheduler.EXTRA_VIBRATE, true)
         vibrateEnabled = vibrate
         val snoozeMin = intent.getIntExtra(AlarmScheduler.EXTRA_SNOOZE_MINUTES, 10)
-        val flipToStopEnabled = runCatching {
-            SettingsRepository(this).loadSettings().flipToStopAdhan
-        }.getOrDefault(true)
+        val triggerMillis = intent.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_MILLIS, System.currentTimeMillis())
+        val isSnooze = intent.getBooleanExtra(AlarmScheduler.EXTRA_IS_SNOOZE, false)
+        val settings = runCatching { SettingsRepository(this).loadSettings() }.getOrNull()
+        val flipToStopEnabled = settings?.flipToStopAdhan ?: true
+        val use24Hour = settings?.use24Hour ?: false
 
-        val notification = buildAlarmNotification(intent, label, prayerName, timingDesc, snoozeMin)
+        val notification = buildAlarmNotification(
+            sourceIntent = intent,
+            label = label,
+            prayerName = prayerName,
+            timingDesc = timingDesc,
+            snoozeMin = snoozeMin,
+            triggerMillis = triggerMillis,
+            use24Hour = use24Hour,
+            isSnooze = isSnooze,
+            flipToStopEnabled = flipToStopEnabled
+        )
         startForeground(NOTIF_ID, notification)
 
         // Start audio WITHOUT looping so the alarm closes automatically once the audio finishes
@@ -204,7 +227,11 @@ class AlarmPlaybackService : Service(), SensorEventListener {
         label: String,
         prayerName: String,
         timingDesc: String,
-        snoozeMin: Int
+        snoozeMin: Int,
+        triggerMillis: Long,
+        use24Hour: Boolean,
+        isSnooze: Boolean,
+        flipToStopEnabled: Boolean
     ): Notification {
         val fullScreenIntent = Intent(this, AlarmActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -236,20 +263,105 @@ class AlarmPlaybackService : Service(), SensorEventListener {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val title = if (prayerName.isNotBlank()) "$label • $prayerName" else label
+        val fallbackTitle = if (prayerName.isNotBlank() && !label.contains(prayerName)) {
+            "$label • $prayerName"
+        } else {
+            label
+        }
+        val subtitleText = listOf(prayerName, timingDesc)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString(" • ")
+            .ifBlank { "حان الآن وقت التنبيه" }
+        val timeText = formatClockTime(triggerMillis, use24Hour)
+        val kickerText = if (isSnooze) "مواقيت • تنبيه الغفوة" else "مواقيت • حان الآن وقت الصلاة"
+        val hintText = if (flipToStopEnabled) {
+            "يُغلق تلقائياً بعد انتهاء الأذان أو عند قلب الهاتف"
+        } else {
+            "يُغلق تلقائياً فور انتهاء الملف الصوتي"
+        }
+        val logoBitmap = createRoundedLogoBitmap()
+
+        val collapsedView = RemoteViews(packageName, R.layout.notification_alarm_collapsed).apply {
+            setTextViewText(R.id.notif_collapsed_title, fallbackTitle)
+            setTextViewText(R.id.notif_collapsed_subtitle, subtitleText)
+            setTextViewText(R.id.notif_collapsed_time, timeText)
+            logoBitmap?.let { setImageViewBitmap(R.id.notif_collapsed_logo, it) }
+            setOnClickPendingIntent(R.id.notif_collapsed_btn_stop, stopPi)
+        }
+
+        val expandedView = RemoteViews(packageName, R.layout.notification_alarm_expanded).apply {
+            setTextViewText(R.id.notif_expanded_kicker, kickerText)
+            setTextViewText(R.id.notif_expanded_title, label)
+            setTextViewText(R.id.notif_expanded_subtitle, subtitleText)
+            setTextViewText(R.id.notif_expanded_time, timeText)
+            setTextViewText(R.id.notif_expanded_hint, hintText)
+            setTextViewText(R.id.notif_btn_snooze_text, "غفوة $snoozeMin د")
+            logoBitmap?.let { setImageViewBitmap(R.id.notif_expanded_logo, it) }
+            setOnClickPendingIntent(R.id.notif_btn_stop, stopPi)
+            setOnClickPendingIntent(R.id.notif_btn_snooze, snoozePi)
+        }
+
         return NotificationCompat.Builder(this, CHANNEL_ALARMS)
             .setSmallIcon(R.drawable.ic_notif_crescent)
-            .setContentTitle(title)
-            .setContentText(timingDesc.ifBlank { "حان الآن وقت التنبيه" })
+            .setColor(0xFF0E4D3B.toInt())
+            .setContentTitle(fallbackTitle)
+            .setContentText(subtitleText)
+            .apply { logoBitmap?.let { setLargeIcon(it) } }
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(collapsedView)
+            .setCustomBigContentView(expandedView)
+            .setCustomHeadsUpContentView(expandedView)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
+            .setOnlyAlertOnce(false)
             .setFullScreenIntent(fullScreenPi, true)
             .setContentIntent(fullScreenPi)
-            .addAction(0, "إيقاف", stopPi)
-            .addAction(0, "غفوة $snoozeMin د", snoozePi)
             .build()
+    }
+
+    private fun createRoundedLogoBitmap(): Bitmap? {
+        return runCatching {
+            val sizePx = (resources.displayMetrics.density * 48f).toInt().coerceIn(96, 192)
+            val raw = BitmapFactory.decodeResource(resources, R.drawable.app_logo) ?: return null
+            val scaled = if (raw.width != sizePx || raw.height != sizePx) {
+                Bitmap.createScaledBitmap(raw, sizePx, sizePx, true).also {
+                    if (it !== raw) raw.recycle()
+                }
+            } else {
+                raw
+            }
+
+            val output = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(output)
+            val rect = Rect(0, 0, sizePx, sizePx)
+            val rectF = RectF(rect)
+            val radius = sizePx * 0.24f
+
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+            canvas.drawRoundRect(rectF, radius, radius, paint)
+            paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+            canvas.drawBitmap(scaled, rect, rect, paint)
+            if (scaled !== output) scaled.recycle()
+
+            val strokeWidth = (sizePx * 0.03f).coerceAtLeast(2f)
+            val borderRect = RectF(
+                strokeWidth / 2f,
+                strokeWidth / 2f,
+                sizePx - strokeWidth / 2f,
+                sizePx - strokeWidth / 2f
+            )
+            val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                this.strokeWidth = strokeWidth
+                color = 0xAAF0C96D.toInt()
+            }
+            canvas.drawRoundRect(borderRect, radius, radius, borderPaint)
+            output
+        }.getOrNull()
     }
 
     private fun startVibration() {

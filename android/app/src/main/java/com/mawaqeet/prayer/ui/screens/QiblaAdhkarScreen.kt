@@ -80,19 +80,14 @@ import kotlin.math.sin
 @Composable
 fun QiblaAdhkarScreen(
     state: MainUiState,
-    initialSubTab: Int,
+    selectedSubTab: Int,
+    onSelectSubTab: (Int) -> Unit,
     onIncrementDhikr: (String, Int) -> Unit,
     onResetGroup: (List<String>) -> Unit,
     onIncrementTasbeeh: () -> Unit,
     onResetTasbeeh: () -> Unit,
     onSelectTasbeehPhrase: (Int) -> Unit
 ) {
-    var selectedTab by remember { mutableIntStateOf(initialSubTab) }
-
-    LaunchedEffect(initialSubTab) {
-        selectedTab = initialSubTab
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -112,12 +107,12 @@ fun QiblaAdhkarScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 tabs.forEachIndexed { idx, title ->
-                    val selected = selectedTab == idx
+                    val selected = selectedSubTab == idx
                     Surface(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable { selectedTab = idx },
+                            .clickable { onSelectSubTab(idx) },
                         color = if (selected) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.surfaceVariant,
                         shape = RoundedCornerShape(12.dp)
@@ -141,7 +136,7 @@ fun QiblaAdhkarScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        when (selectedTab) {
+        when (selectedSubTab) {
             0 -> QiblaCompassView(
                 latitude = state.settings.latitude,
                 longitude = state.settings.longitude,
